@@ -641,15 +641,15 @@ const App: React.FC = () => {
                         {(companySettings !== null || isFirstRun) && (
                           <>
                             <ReCAPTCHA
-                              key={((companySettings?.recaptchaSiteKey?.trim()) || "6LeIxAcTAAAAAJcZvrqyHh71UMIEGNQ_MXjiZKhI")}
+                              key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
                               ref={recaptchaRef}
-                              sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6LeIxAcTAAAAAJcZvrqyHh71UMIEGNQ_MXjiZKhI")}
+                              sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
                               onChange={(token) => setRecaptchaToken(token)}
                               hl="pt-BR"
                               size="normal"
                               theme="light"
                             />
-                            {(!companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6LeIxAcTAAAAAJcZvrqyHh71UMIEGNQ_MXjiZKhI") && (
+                            {(!companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil") && (
                               <div className="mt-1 flex items-center gap-1.5 animate-pulse">
                                 <div className="w-2 h-2 rounded-full bg-amber-500"></div>
                                 <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">
@@ -948,7 +948,7 @@ const App: React.FC = () => {
                                     Chave do Site reCAPTCHA v2
                                     <button 
                                         type="button"
-                                        onClick={() => setTempCompanySettings({...tempCompanySettings, recaptchaSiteKey: '6LeIxAcTAAAAAJcZvrqyHh71UMIEGNQ_MXjiZKhI'})}
+                                        onClick={() => setTempCompanySettings({...tempCompanySettings, recaptchaSiteKey: '6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil'})}
                                         className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded transition-colors"
                                     >
                                         Usar Chave de Teste Padrão
