@@ -1,0 +1,8 @@
+{
+  "name": "Copy of ARL ELETRICA Solução novo",
+  "description": "Gerador de relatórios termográficos inteligente com análise de imagem via IA.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}
