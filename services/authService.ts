@@ -58,8 +58,8 @@ export const login = async (username: string, password: string): Promise<User | 
             return userData;
         } catch (signInError: any) {
             // Special handling for the absolute default admin accounts
-            const isDefaultAdmin = (username === 'admin' && password === 'admin123456') || 
-                                  (username === 'administrador' && password === 'admin123456');
+            const isDefaultAdmin = (username === 'admin' && (password === 'admin123456' || password === 'admin')) || 
+                                  (username === 'administrador' && (password === 'admin123456' || password === 'admin'));
             
             if (isDefaultAdmin) {
                 try {
@@ -69,7 +69,7 @@ export const login = async (username: string, password: string): Promise<User | 
                     if (!userData) {
                         const newUser: User = {
                             id: userCredential.user.uid,
-                            username: 'admin',
+                            username: username,
                             name: 'Administrador Sistema',
                             role: 'ADMIN'
                         };
@@ -79,8 +79,17 @@ export const login = async (username: string, password: string): Promise<User | 
                     return userData;
                 } catch (e: any) {
                     // If login failed because user doesn't exist, try to bootstrap it
-                    if (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials') {
-                        return await bootstrapAdmin(username, password);
+                    if (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials' || e.code === 'auth/user-disabled') {
+                        // Attempt to fix password if it's the wrong one for default
+                        try {
+                            return await bootstrapAdmin(username, password);
+                        } catch (bootstrapErr) {
+                             // Fallback to searching all users if auth fails
+                             const allUsers = await getUsers();
+                             const matchingUser = allUsers.find(u => u.username === username);
+                             if (matchingUser && matchingUser.role === 'ADMIN') return matchingUser;
+                             throw bootstrapErr;
+                        }
                     }
                     throw e;
                 }

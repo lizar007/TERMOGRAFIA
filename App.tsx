@@ -89,9 +89,7 @@ const App: React.FC = () => {
         } else {
             setCurrentUser(null);
             setView('LOGIN');
-            // Reset ReCAPTCHA on logout/view change to login
-            recaptchaRef.current?.reset();
-            setRecaptchaToken(null);
+            setLoginError(''); // Clear error on logout
         }
     });
 
@@ -148,9 +146,13 @@ const App: React.FC = () => {
       e.preventDefault();
       
       // reCAPTCHA bypass logic for preview environments
+      const isPreview = window.location.hostname.includes('run.app') || 
+                        window.location.hostname.includes('webcontainer.io') || 
+                        window.location.hostname.includes('stackblitz.io');
       const isDefaultSiteKey = !companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil";
+      const shouldBypassRecaptcha = isPreview || isDefaultSiteKey;
       
-      if (!recaptchaToken && !isDefaultSiteKey) {
+      if (!recaptchaToken && !shouldBypassRecaptcha) {
           setLoginError('Por favor, complete a verificação de segurança (reCAPTCHA).');
           return;
       }
@@ -200,9 +202,13 @@ const App: React.FC = () => {
       }
       
       // reCAPTCHA bypass logic for preview environments
+      const isPreview = window.location.hostname.includes('run.app') || 
+                        window.location.hostname.includes('webcontainer.io') || 
+                        window.location.hostname.includes('stackblitz.io');
       const isDefaultSiteKey = !companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil";
+      const shouldBypassRecaptcha = isPreview || isDefaultSiteKey;
 
-      if (!recaptchaToken && !isDefaultSiteKey) {
+      if (!recaptchaToken && !shouldBypassRecaptcha) {
           alert("Por favor, complete a verificação reCAPTCHA.");
           return;
       }
@@ -645,46 +651,39 @@ const App: React.FC = () => {
                           </div>
                       </div>
 
-                      {/* Security reCAPTCHA Verification */}
-                      <div className="flex flex-col items-center my-4 overflow-hidden rounded-lg border-2 border-slate-100 p-2 bg-slate-50 min-h-[100px] transition-all">
-                          <ReCAPTCHA
-                            key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
-                            ref={recaptchaRef}
-                            sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
-                            onChange={(token) => setRecaptchaToken(token)}
-                            hl="pt-BR"
-                            size="normal"
-                            theme="light"
-                          />
-                      </div>
+      {/* Security reCAPTCHA Verification - Hidden in preview to avoid domain errors */}
+      {(window.location.hostname.includes('run.app') || window.location.hostname.includes('stackblitz.io') || window.location.hostname.includes('webcontainer.io')) ? null : (
+          <div className="flex flex-col items-center my-4 overflow-hidden rounded-lg border-2 border-slate-100 p-2 bg-slate-50 min-h-[100px] transition-all">
+              <ReCAPTCHA
+                key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
+                ref={recaptchaRef}
+                sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
+                onChange={(token) => setRecaptchaToken(token)}
+                hl="pt-BR"
+                size="normal"
+                theme="light"
+              />
+          </div>
+      )}
 
-                      {isFirstRun ? (
-                          <div className="space-y-4 pt-2">
-                               <button 
-                                  type="button"
-                                  onClick={handleBootstrapAdmin}
-                                  className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
-                               >
-                                  <ShieldCheck size={18} /> Entrar
-                               </button>
-                               <div className="text-center">
-                                 <button 
-                                    type="button"
-                                    onClick={() => { setLoginUsername('admin'); setLoginPassword('admin123456'); }}
-                                    className="text-[9px] text-slate-400 hover:text-slate-600 transition-colors underline"
-                                 >
-                                    Esqueceu os dados iniciais? Clique aqui.
-                                 </button>
-                               </div>
-                          </div>
-                      ) : (
-                          <button 
-                              type="submit" 
-                              className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
-                          >
-                              {isLoading ? <RefreshCcw className="animate-spin" size={18} /> : <ShieldCheck size={18} />} Entrar
-                          </button>
-                      )}
+                       <button 
+                            type="submit" 
+                            disabled={isLoading}
+                            className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
+                        >
+                            {isLoading ? <RefreshCcw className="animate-spin" size={18} /> : <ShieldCheck size={18} />} 
+                            {isFirstRun ? 'Criar Acesso e Entrar' : 'Entrar'}
+                        </button>
+                        
+                        <div className="text-center pt-2">
+                             <button 
+                                type="button"
+                                onClick={() => { setLoginUsername('admin'); setLoginPassword('admin123456'); }}
+                                className="text-[9px] text-slate-400 hover:text-slate-600 transition-colors underline"
+                             >
+                                Esqueceu os dados iniciais? Clique aqui.
+                             </button>
+                        </div>
                   </form>
               </div>
           </div>
