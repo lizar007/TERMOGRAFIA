@@ -187,31 +187,31 @@ const App: React.FC = () => {
   };
 
   const handleBootstrapAdmin = async () => {
-      if (!loginUsername || !loginPassword || loginPassword.length < 10) {
-          alert("Por favor, preencha usuário e uma senha de no mínimo 10 caracteres.");
+      const username = loginUsername || 'admin';
+      const password = loginPassword || 'admin123456';
+      
+      if (password.length < 10) {
+          alert("A senha deve ter no mínimo 10 caracteres.");
           return;
       }
       
       if (!recaptchaToken) {
-          alert("Por favor, complete o reCAPTCHA.");
+          alert("Por favor, complete a verificação reCAPTCHA.");
           return;
       }
 
       setIsLoading(true);
       try {
-          // In Firebase, we just save to the users collection. 
-          // The authService login will handle creation if it doesn't exist (conceptually) 
-          // but actually we need to 'saveUser' so the DB has the record.
           const newUser: User = {
-              id: 'admin-' + Date.now(),
-              name: 'Administrador Inicial',
-              username: loginUsername,
-              password: loginPassword,
+              id: 'admin-root',
+              name: 'Administrador Sistema',
+              username: username,
+              password: password,
               role: 'ADMIN'
           };
           await saveUser(newUser);
           setIsFirstRun(false);
-          alert("Administrador inicial criado! Agora você pode fazer login.");
+          alert(`Usuário "${username}" criado com sucesso! Agora você pode entrar.`);
           recaptchaRef.current?.reset();
           setRecaptchaToken(null);
       } catch (err) {
@@ -639,36 +639,23 @@ const App: React.FC = () => {
                       {/* Security reCAPTCHA Verification */}
                       <div className="flex flex-col items-center my-4 overflow-hidden rounded-lg border-2 border-slate-100 p-2 bg-slate-50 min-h-[100px] transition-all">
                         {(companySettings !== null || isFirstRun) && (
-                          <>
-                            <ReCAPTCHA
-                              key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
-                              ref={recaptchaRef}
-                              sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
-                              onChange={(token) => setRecaptchaToken(token)}
-                              hl="pt-BR"
-                              size="normal"
-                              theme="light"
-                            />
-                            {(!companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil") && (
-                              <div className="mt-1 flex items-center gap-1.5 animate-pulse">
-                                <div className="w-2 h-2 rounded-full bg-amber-500"></div>
-                                <span className="text-[10px] text-amber-700 font-bold uppercase tracking-wider">
-                                  Modo de Teste reCAPTCHA
-                                </span>
-                              </div>
-                            )}
-                          </>
+                          <ReCAPTCHA
+                            key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
+                            ref={recaptchaRef}
+                            sitekey={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
+                            onChange={(token) => setRecaptchaToken(token)}
+                            hl="pt-BR"
+                            size="normal"
+                            theme="light"
+                          />
                         )}
                       </div>
 
                       {isFirstRun ? (
                           <div className="space-y-4 pt-2">
-                               <div className="bg-amber-50 border border-amber-200 p-3 rounded text-xs text-amber-800 flex gap-2">
-                                  <Info size={16} className="shrink-0" />
-                                  <span>O banco de dados está vazio. Use usuário <strong>admin</strong> e senha <strong>admin123456</strong> para o primeiro acesso.</span>
-                               </div>
                                <button 
-                                  type="submit"
+                                  type="button"
+                                  onClick={handleBootstrapAdmin}
                                   className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
                                >
                                   <ShieldCheck size={18} /> Entrar (Seeding Inicial)
