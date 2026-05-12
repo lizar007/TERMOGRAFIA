@@ -11,7 +11,7 @@ import { TechnicianManager } from './components/TechnicianManager';
 import { ReportHistory } from './components/ReportHistory';
 import { getClients, getTechnicians, saveReport, loadDemoData, clearAllData, getCompanySettings, saveCompanySettings, exportAllData, importData, saveAutoBackup, getLastAutoBackupDate, restoreFromAutoBackup, getUsers, saveUser, deleteUser, getUserById, testConnection } from './services/storageService';
 import { initGoogleDrive, requestDriveAccess, uploadToDrive, isDriveAuthenticated, listFilesFromDrive, downloadFromDrive, DriveFile } from './services/googleDriveService';
-import { login, subscribeToAuth, logout as authLogout } from './services/authService';
+import { login, subscribeToAuth, logout as authLogout, bootstrapAdmin } from './services/authService';
 
 const getErrorMessage = (error: unknown): string => {
     if (error instanceof Error) return error.message;
@@ -202,16 +202,13 @@ const App: React.FC = () => {
 
       setIsLoading(true);
       try {
-          const newUser: User = {
-              id: 'admin-root',
-              name: 'Administrador Sistema',
-              username: username,
-              password: password,
-              role: 'ADMIN'
-          };
-          await saveUser(newUser);
+          await bootstrapAdmin(username, password);
+          
+          setLoginUsername(username);
+          setLoginPassword(password);
           setIsFirstRun(false);
-          alert(`Usuário "${username}" criado com sucesso! Agora você pode entrar.`);
+          
+          alert(`Usuário "${username}" criado com sucesso! Clique em Entrar novamente para acessar.`);
           recaptchaRef.current?.reset();
           setRecaptchaToken(null);
       } catch (err) {
@@ -616,7 +613,7 @@ const App: React.FC = () => {
                               <input 
                                 type="text" 
                                 className="w-full pl-10 pr-4 py-2 border rounded focus:outline-none focus:border-accent"
-                                placeholder="admin"
+                                placeholder="Usuário"
                                 value={loginUsername}
                                 onChange={e => setLoginUsername(e.target.value)}
                               />
@@ -629,7 +626,7 @@ const App: React.FC = () => {
                               <input 
                                 type="password" 
                                 className="w-full pl-10 pr-4 py-2 border rounded focus:outline-none focus:border-accent"
-                                placeholder="admin123456"
+                                placeholder="Senha"
                                 value={loginPassword}
                                 onChange={e => setLoginPassword(e.target.value)}
                               />
@@ -638,7 +635,6 @@ const App: React.FC = () => {
 
                       {/* Security reCAPTCHA Verification */}
                       <div className="flex flex-col items-center my-4 overflow-hidden rounded-lg border-2 border-slate-100 p-2 bg-slate-50 min-h-[100px] transition-all">
-                        {(companySettings !== null || isFirstRun) && (
                           <ReCAPTCHA
                             key={((companySettings?.recaptchaSiteKey?.trim()) || "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil")}
                             ref={recaptchaRef}
@@ -648,7 +644,6 @@ const App: React.FC = () => {
                             size="normal"
                             theme="light"
                           />
-                        )}
                       </div>
 
                       {isFirstRun ? (
@@ -658,7 +653,7 @@ const App: React.FC = () => {
                                   onClick={handleBootstrapAdmin}
                                   className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
                                >
-                                  <ShieldCheck size={18} /> Entrar (Seeding Inicial)
+                                  <ShieldCheck size={18} /> Entrar
                                </button>
                           </div>
                       ) : (
@@ -666,7 +661,7 @@ const App: React.FC = () => {
                               type="submit" 
                               className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
                           >
-                              {isLoading ? <RefreshCcw className="animate-spin" size={18} /> : <ShieldCheck size={18} />} Acessar Sistema
+                              {isLoading ? <RefreshCcw className="animate-spin" size={18} /> : <ShieldCheck size={18} />} Entrar
                           </button>
                       )}
                   </form>
@@ -931,15 +926,8 @@ const App: React.FC = () => {
                             </div>
 
                             <div className="mt-4">
-                                <label className="block text-sm font-medium text-slate-700 mb-1 flex justify-between items-center">
+                                <label className="block text-sm font-bold text-slate-700 mb-1">
                                     Chave do Site reCAPTCHA v2
-                                    <button 
-                                        type="button"
-                                        onClick={() => setTempCompanySettings({...tempCompanySettings, recaptchaSiteKey: '6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil'})}
-                                        className="text-[10px] bg-slate-100 hover:bg-slate-200 text-slate-600 px-2 py-0.5 rounded transition-colors"
-                                    >
-                                        Usar Chave de Teste Padrão
-                                    </button>
                                 </label>
                                 <input 
                                     type="text" 
