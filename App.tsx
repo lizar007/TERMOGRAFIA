@@ -99,7 +99,9 @@ const App: React.FC = () => {
         setIsLoading(true);
         try {
             const users = await getUsers();
-            if (users.length === 0) {
+            // Check if there's any admin. If not, it's a first run/recovery scenario.
+            const hasAdmin = users.some(u => u.role === 'ADMIN');
+            if (!hasAdmin) {
                 setIsFirstRun(true);
             }
 
@@ -145,8 +147,10 @@ const App: React.FC = () => {
   const handleLogin = async (e: React.FormEvent) => {
       e.preventDefault();
       
-      // reCAPTCHA Verification
-      if (!recaptchaToken) {
+      // reCAPTCHA bypass logic for preview environments
+      const isDefaultSiteKey = !companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil";
+      
+      if (!recaptchaToken && !isDefaultSiteKey) {
           setLoginError('Por favor, complete a verificação de segurança (reCAPTCHA).');
           return;
       }
@@ -195,20 +199,28 @@ const App: React.FC = () => {
           return;
       }
       
-      if (!recaptchaToken) {
+      // reCAPTCHA bypass logic for preview environments
+      const isDefaultSiteKey = !companySettings?.recaptchaSiteKey?.trim() || companySettings?.recaptchaSiteKey?.trim() === "6Lc-F-csAAAAAFQVYPzEZP7XeOjcEFYXfeZEstil";
+
+      if (!recaptchaToken && !isDefaultSiteKey) {
           alert("Por favor, complete a verificação reCAPTCHA.");
           return;
       }
 
       setIsLoading(true);
       try {
-          await bootstrapAdmin(username, password);
-          
-          setLoginUsername(username);
-          setLoginPassword(password);
-          setIsFirstRun(false);
-          
-          alert(`Usuário "${username}" criado com sucesso! Clique em Entrar novamente para acessar.`);
+          const user = await bootstrapAdmin(username, password);
+          if (user) {
+              setCurrentUser(user);
+              setView('DASHBOARD');
+              setIsFirstRun(false);
+              setLoginError('');
+          } else {
+              setLoginUsername(username);
+              setLoginPassword(password);
+              setIsFirstRun(false);
+              alert(`Usuário "${username}" criado com sucesso! Use seus dados para entrar.`);
+          }
           recaptchaRef.current?.reset();
           setRecaptchaToken(null);
       } catch (err) {
@@ -650,18 +662,20 @@ const App: React.FC = () => {
                           <div className="space-y-4 pt-2">
                                <button 
                                   type="button"
-                                  onClick={() => { setLoginUsername('admin'); setLoginPassword('admin123456'); }}
-                                  className="w-full bg-slate-100 text-slate-600 py-2 rounded text-[10px] font-bold uppercase tracking-wider hover:bg-slate-200 transition-colors mb-1"
-                               >
-                                  Auto-preencher Usuário e Senha Inicial
-                               </button>
-                               <button 
-                                  type="button"
                                   onClick={handleBootstrapAdmin}
                                   className="w-full bg-accent text-white py-3 rounded font-bold hover:bg-sky-600 transition-colors shadow-lg mt-2 flex items-center justify-center gap-2"
                                >
                                   <ShieldCheck size={18} /> Entrar
                                </button>
+                               <div className="text-center">
+                                 <button 
+                                    type="button"
+                                    onClick={() => { setLoginUsername('admin'); setLoginPassword('admin123456'); }}
+                                    className="text-[9px] text-slate-400 hover:text-slate-600 transition-colors underline"
+                                 >
+                                    Esqueceu os dados iniciais? Clique aqui.
+                                 </button>
+                               </div>
                           </div>
                       ) : (
                           <button 

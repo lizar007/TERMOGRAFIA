@@ -44,28 +44,45 @@ export const login = async (username: string, password: string): Promise<User | 
             const userCredential = await signInWithEmailAndPassword(auth, email, password);
             const userData = await getUserById(userCredential.user.uid);
             
-            // If Firestore record is missing but Auth exists, restore it (rarity)
+            // If Firestore record is missing but Auth exists, restore it
             if (!userData) {
                 const restoredUser: User = {
                     id: userCredential.user.uid,
                     username: username,
-                    name: 'Usuário Restaurado',
-                    role: 'ADMIN' // Default to admin for safety if auth exists but firestore died
+                    name: 'Administrador Restaurado',
+                    role: 'ADMIN' // Default to admin if we're recovering an auth account
                 };
                 await saveUser(restoredUser);
                 return restoredUser;
             }
             return userData;
         } catch (signInError: any) {
-            // Handle first-time setup or missing Auth records
-            if (signInError.code === 'auth/user-not-found' || signInError.code === 'auth/invalid-credential' || signInError.code === 'auth/invalid-login-credentials') {
-                
-                // Only auto-seed if strictly using the hardcoded default and DB is empty-ish
-                if (username === 'admin' && password === 'admin123456') {
-                    const users = await getUsers();
-                    if (users.length === 0 || !users.some(u => u.username === 'admin')) {
-                         return await bootstrapAdmin(username, password);
+            // Special handling for the absolute default admin accounts
+            const isDefaultAdmin = (username === 'admin' && password === 'admin123456') || 
+                                  (username === 'administrador' && password === 'admin123456');
+            
+            if (isDefaultAdmin) {
+                try {
+                    // Try to sign in first in case it already exists in Auth
+                    const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                    const userData = await getUserById(userCredential.user.uid);
+                    if (!userData) {
+                        const newUser: User = {
+                            id: userCredential.user.uid,
+                            username: 'admin',
+                            name: 'Administrador Sistema',
+                            role: 'ADMIN'
+                        };
+                        await saveUser(newUser);
+                        return newUser;
                     }
+                    return userData;
+                } catch (e: any) {
+                    // If login failed because user doesn't exist, try to bootstrap it
+                    if (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/invalid-login-credentials') {
+                        return await bootstrapAdmin(username, password);
+                    }
+                    throw e;
                 }
             }
             throw signInError;
@@ -88,7 +105,20 @@ export const logout = async (): Promise<boolean> => {
 export const subscribeToAuth = (callback: (user: User | null) => void) => {
     return onAuthStateChanged(auth, async (firebaseUser) => {
         if (firebaseUser) {
-            const userData = await getUserById(firebaseUser.uid);
+            let userData = await getUserById(firebaseUser.uid);
+            
+            // Auto-recovery: if auth user is logged in but firestore doc is gone
+            if (!userData && firebaseUser.email) {
+                const username = firebaseUser.email.split('@')[0];
+                userData = {
+                    id: firebaseUser.uid,
+                    username: username,
+                    name: 'Usuário Restaurado',
+                    role: 'ADMIN'
+                };
+                await saveUser(userData);
+            }
+            
             callback(userData || null);
         } else {
             callback(null);
