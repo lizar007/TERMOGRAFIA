@@ -5,9 +5,29 @@ import { getUserById, getUsers, saveUser } from "./storageService";
 
 export const bootstrapAdmin = async (username: string, password: string): Promise<User> => {
     const email = `${username}@thermoreport.app`;
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+    let uid = '';
+    
+    try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        uid = userCredential.user.uid;
+    } catch (authError: any) {
+        // If user already exists in Auth, try to sign in to get the UID
+        if (authError.code === 'auth/email-already-in-use') {
+            try {
+                const userCredential = await signInWithEmailAndPassword(auth, email, password);
+                uid = userCredential.user.uid;
+            } catch (signInError: any) {
+                // If we can't sign in (maybe wrong password), we still need the UID. 
+                // There isn't an easy way without Admin SDK, but we can report a clearer error.
+                throw new Error("Este usuário já existe no sistema de autenticação, mas a senha fornecida está incorreta.");
+            }
+        } else {
+            throw authError;
+        }
+    }
+
     const newUser: User = {
-        id: userCredential.user.uid,
+        id: uid,
         username: username,
         name: 'Administrador Sistema',
         role: 'ADMIN'

@@ -190,8 +190,8 @@ const App: React.FC = () => {
       const username = loginUsername || 'admin';
       const password = loginPassword || 'admin123456';
       
-      if (password.length < 10) {
-          alert("A senha deve ter no mínimo 10 caracteres.");
+      if (password.length < 6) {
+          alert("A senha deve ter no mínimo 6 caracteres para o primeiro acesso.");
           return;
       }
       
@@ -648,6 +648,13 @@ const App: React.FC = () => {
 
                       {isFirstRun ? (
                           <div className="space-y-4 pt-2">
+                               <button 
+                                  type="button"
+                                  onClick={() => { setLoginUsername('admin'); setLoginPassword('admin123456'); }}
+                                  className="w-full bg-slate-100 text-slate-600 py-2 rounded text-[10px] font-bold uppercase tracking-wider hover:bg-slate-200 transition-colors mb-1"
+                               >
+                                  Auto-preencher Usuário e Senha Inicial
+                               </button>
                                <button 
                                   type="button"
                                   onClick={handleBootstrapAdmin}
