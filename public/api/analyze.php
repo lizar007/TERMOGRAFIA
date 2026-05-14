@@ -42,8 +42,8 @@ $payload = [
             "parts" => [
                 ["text" => "Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. Identifique anomalias térmicas. Extraia título técnico, descrição técnica NBR 15424, causa provável, recomendação e severidade (Baixa, Média, Alta, Crítica). Estime Temperatura Máxima, Temperatura de Referência e Emissividade. Responda APENAS JSON."],
                 [
-                    "inline_data" => [
-                        "mime_type" => "image/jpeg",
+                    "inlineData" => [
+                        "mimeType" => "image/jpeg",
                         "data" => $imageContent
                     ]
                 ]
@@ -51,7 +51,7 @@ $payload = [
         ]
     ],
     "generationConfig" => [
-        "response_mime_type" => "application/json"
+        "responseMimeType" => "application/json"
     ]
 ];
 

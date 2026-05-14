@@ -28,7 +28,9 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
   
   if (isProduction) {
     try {
-      const phpResponse = await fetch('/api/analyze.php', {
+      // Tenta caminho relativo e absoluto para lidar com diferentes roteamentos no Hostinger
+      const phpUrl = window.location.origin + '/api/analyze.php';
+      const phpResponse = await fetch(phpUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ image: cleanBase64, apiKey })
