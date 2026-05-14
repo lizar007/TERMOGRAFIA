@@ -374,34 +374,102 @@ export const ReportView: React.FC<Props> = ({ report, companySettings, onBack })
                             </div>
 
                             {/* Analysis Grid */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3">
-                                <div className="space-y-2">
-                                    <div>
-                                        <h4 className="text-[9px] font-bold text-slate-400 uppercase mb-0.5">Descrição do Problema</h4>
-                                        <p className="text-[11px] text-slate-700 text-justify leading-snug">{item.description}</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4">
+                                <div className="space-y-3">
+                                    <div className="grid grid-cols-2 gap-2 p-2.5 bg-slate-50 rounded-lg border border-slate-100 print:bg-white print:border-slate-200">
+                                        <div className="col-span-2 text-[8px] font-extrabold text-slate-400 uppercase tracking-widest mb-1 pb-1 border-b border-slate-200/50 flex justify-between items-center">
+                                            <span>Dados Técnicos (NBR 16818)</span>
+                                            <span className="text-sky-500">β=2k</span>
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="text-[8px] text-slate-400 uppercase font-bold">Temp. Máx</span>
+                                            <span className="text-sm font-bold text-slate-900">{item.temperatureMax.toFixed(1)}°C</span>
+                                        </div>
+                                        <div className="flex flex-col">
+                                            <span className="text-[8px] text-slate-400 uppercase font-bold">Temp. Ref</span>
+                                            <span className="text-sm font-bold text-slate-900">{item.temperatureRef.toFixed(1)}°C</span>
+                                        </div>
+                                        <div className="flex flex-col border-t border-slate-200/50 pt-1.5 mt-1.5">
+                                            <span className="text-[8px] text-slate-400 uppercase font-bold">Diferencial (ΔT)</span>
+                                            <span className="text-sm font-black text-sky-600">{item.deltaT.toFixed(1)}°C</span>
+                                        </div>
+                                        <div className="flex flex-col border-t border-slate-200/50 pt-1.5 mt-1.5">
+                                            <span className="text-[8px] text-slate-400 uppercase font-bold">Carga (%)</span>
+                                            <span className="text-sm font-bold text-slate-900">{item.loadPercent || 100}%</span>
+                                        </div>
+                                        <div className="col-span-2 grid grid-cols-4 gap-2 border-t border-slate-200/50 pt-2 mt-1">
+                                            <div className="flex flex-col">
+                                                <span className="text-[7px] text-slate-400 font-bold uppercase">ε: {item.emissivity}</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[7px] text-slate-400 font-bold uppercase">Dist: {item.distance}m</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[7px] text-slate-400 font-bold uppercase">Tamb: {item.ambientTemp}°C</span>
+                                            </div>
+                                            <div className="flex flex-col">
+                                                <span className="text-[7px] text-slate-400 font-bold uppercase">Umid: {item.humidity}%</span>
+                                            </div>
+                                        </div>
                                     </div>
+
                                     <div>
-                                        <h4 className="text-[9px] font-bold text-slate-400 uppercase mb-0.5">Causa Provável</h4>
-                                        <p className="text-[11px] text-slate-700 text-justify leading-snug">{item.possibleCause}</p>
+                                        <h4 className="text-[9px] font-bold text-slate-400 uppercase mb-0.5">Descrição Técnica (NBR 15424)</h4>
+                                        <p className="text-[11px] text-slate-700 text-justify leading-tight">{item.description}</p>
                                     </div>
                                 </div>
-                                <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-100 h-fit print:border-slate-200 print:bg-transparent">
-                                    <h4 className="text-[9px] font-bold text-blue-600 uppercase mb-1 flex items-center print:text-slate-800">
-                                        Recomendação Técnica
-                                    </h4>
-                                    <p className="text-[11px] text-slate-800 text-justify leading-snug font-medium">
-                                        {item.recommendation}
-                                    </p>
+
+                                <div className="space-y-4">
+                                    <div className="bg-slate-50/80 p-3 rounded-lg border border-slate-100 print:border-slate-200 print:bg-white">
+                                        <h4 className="text-[9px] font-bold text-slate-500 uppercase mb-1">Análise de Causa</h4>
+                                        <p className="text-[11px] text-slate-700 text-justify leading-tight">{item.possibleCause}</p>
+                                    </div>
+
+                                    <div className="bg-blue-50/50 p-3 rounded-lg border border-blue-100 h-fit print:border-slate-200 print:bg-transparent">
+                                        <h4 className="text-[9px] font-bold text-blue-600 uppercase mb-1 flex items-center print:text-slate-800">
+                                            Recomendação Técnica e Ações Corretivas
+                                        </h4>
+                                        <p className="text-[11px] text-slate-800 text-justify leading-tight font-bold">
+                                            {item.recommendation}
+                                        </p>
+                                    </div>
                                 </div>
-                            </div>
+                             </div>
                         </div>
                     </div>
                 ))}
             </div>
         </section>
 
+        {/* Normative References */}
+        <section className="mt-6 pt-3 border-t border-slate-100 break-inside-avoid">
+            <h4 className="text-[8px] font-extrabold text-slate-400 uppercase tracking-[0.2em] mb-2">Base Normativa / Technical Standards</h4>
+            <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1">
+                <p className="text-[7px] text-slate-400 font-medium leading-none flex items-center gap-1">
+                    <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                    ABNT NBR 16818:2020 – Procedimentos Gerais
+                </p>
+                <p className="text-[7px] text-slate-400 font-medium leading-none flex items-center gap-1">
+                    <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                    ABNT NBR 16969:2021 – Princípios Gerais
+                </p>
+                <p className="text-[7px] text-slate-400 font-medium leading-none flex items-center gap-1">
+                    <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                    ABNT NBR 15572:2013 – Guia de Inspeção
+                </p>
+                <p className="text-[7px] text-slate-400 font-medium leading-none flex items-center gap-1">
+                    <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                    ABNT NBR 15763:2009 – Sistemas Elétricos
+                </p>
+                <p className="text-[7px] text-slate-400 font-medium leading-none flex items-center gap-1">
+                    <span className="w-1 h-1 bg-slate-300 rounded-full" />
+                    ABNT NBR 15424:2006 – Terminologia Técnica
+                </p>
+            </div>
+        </section>
+
         {/* Footer Signature */}
-        <footer className="mt-6 pt-4 border-t border-slate-200 break-inside-avoid">
+        <footer className="mt-4 pt-4 border-t border-slate-200 break-inside-avoid">
             <div className="flex flex-row justify-between items-end">
                 <div className="text-slate-400 text-[10px]">
                     <p className="font-bold text-slate-500">{companySettings?.name || "ARL ELETRICA Solução"}</p>

@@ -13,7 +13,7 @@ import { NewReportFlow } from './components/NewReportFlow';
 import { SettingsView } from './components/SettingsView';
 
 // Services
-import { subscribeToAuth, login, logout, signInWithGoogle, bootstrapAdmin } from './services/authService';
+import { subscribeToAuth, login, logout, bootstrapAdmin } from './services/authService';
 import { 
   getReports, 
   getClients, 
@@ -90,6 +90,14 @@ const App: React.FC = () => {
     const handleLogin = async (username: string, password: string, token: string | null) => {
         setIsLoading(true);
         setError(undefined);
+        
+        // Validate Recaptcha if configured
+        if (companySettings?.recaptchaSiteKey && !token && !isFirstRun) {
+            setError("Por favor, complete a verificação de segurança (reCAPTCHA).");
+            setIsLoading(false);
+            return;
+        }
+
         try {
             let user;
             if (isFirstRun) {
@@ -98,22 +106,6 @@ const App: React.FC = () => {
                 user = await login(username, password);
             }
             
-            if (user) {
-                setCurrentUser(user);
-                setView('DASHBOARD');
-            }
-        } catch (e: any) {
-            setError(e.message || String(e));
-        } finally {
-            setIsLoading(false);
-        }
-    };
-
-    const handleGoogleLogin = async () => {
-        setIsLoading(true);
-        setError(undefined);
-        try {
-            const user = await signInWithGoogle();
             if (user) {
                 setCurrentUser(user);
                 setView('DASHBOARD');
@@ -187,7 +179,6 @@ const App: React.FC = () => {
         return (
             <Login 
                 onLogin={handleLogin}
-                onGoogleLogin={handleGoogleLogin}
                 isLoading={isLoading}
                 isFirstRun={isFirstRun}
                 error={error}

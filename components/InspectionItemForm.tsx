@@ -23,7 +23,31 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
     possibleCause: '',
     recommendation: '',
     severity: Severity.LOW,
+    temperatureMax: 25,
+    temperatureRef: 20,
+    deltaT: 5,
+    emissivity: 0.95,
+    reflectedTemp: 22,
+    distance: 1.0,
+    ambientTemp: 22,
+    humidity: 50,
+    loadPercent: 100,
   });
+
+  const updateTechnicalField = (field: keyof InspectionItem, value: number) => {
+    setFormData(prev => {
+      const newData = { ...prev, [field]: value };
+      
+      // Auto recalculate deltaT if temps change
+      if (field === 'temperatureMax' || field === 'temperatureRef') {
+        const max = field === 'temperatureMax' ? value : (prev.temperatureMax || 0);
+        const ref = field === 'temperatureRef' ? value : (prev.temperatureRef || 0);
+        newData.deltaT = Number((max - ref).toFixed(1));
+      }
+      
+      return newData;
+    });
+  };
 
   const fileInputRefThermal = useRef<HTMLInputElement>(null);
   const fileInputRefVisual = useRef<HTMLInputElement>(null);
@@ -50,14 +74,28 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
     setLoading(true);
     try {
       const result = await analyzeThermalImage(image);
-      setFormData(prev => ({
-        ...prev,
-        title: result.title,
-        description: result.description,
-        possibleCause: result.possibleCause,
-        recommendation: result.recommendation,
-        severity: result.severity as Severity
-      }));
+      setFormData(prev => {
+        const newData = {
+          ...prev,
+          title: result.title,
+          description: result.description,
+          possibleCause: result.possibleCause,
+          recommendation: result.recommendation,
+          severity: result.severity as Severity
+        };
+
+        // Update technical fields if suggested by AI
+        if (result.temperatureMax) newData.temperatureMax = result.temperatureMax;
+        if (result.temperatureRef) newData.temperatureRef = result.temperatureRef;
+        if (result.emissivity) newData.emissivity = result.emissivity;
+
+        // Recalculate DeltaT
+        const max = newData.temperatureMax || 0;
+        const ref = newData.temperatureRef || 0;
+        newData.deltaT = Number((max - ref).toFixed(1));
+
+        return newData;
+      });
       // Auto-switch to details after AI analysis
       setTimeout(() => setActiveTab('details'), 500);
     } catch (err) {
@@ -84,6 +122,15 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
       possibleCause: formData.possibleCause || '',
       recommendation: formData.recommendation || '',
       severity: formData.severity || Severity.LOW,
+      temperatureMax: formData.temperatureMax || 0,
+      temperatureRef: formData.temperatureRef || 0,
+      deltaT: formData.deltaT || 0,
+      emissivity: formData.emissivity || 0.95,
+      reflectedTemp: formData.reflectedTemp || 22,
+      distance: formData.distance || 1,
+      ambientTemp: formData.ambientTemp || 22,
+      humidity: formData.humidity || 50,
+      loadPercent: formData.loadPercent,
     };
 
     onSave(newItem);
@@ -260,8 +307,97 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
                         />
                       </div>
 
+                      {/* NBR Technical Data Grid */}
+                      <div className="bg-slate-50 p-6 rounded-[32px] border border-slate-100 space-y-4">
+                        <h4 className="text-[10px] font-extrabold text-slate-400 uppercase tracking-widest flex items-center gap-2">
+                           <Thermometer size={14} className="text-sky-500" />
+                           Análise Quantitativa (NBR 16818 / 15572)
+                        </h4>
+                        
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">Temp. Máxima (°C)</label>
+                            <input 
+                              type="number" 
+                              step="0.1"
+                              value={formData.temperatureMax}
+                              onChange={(e) => updateTechnicalField('temperatureMax', parseFloat(e.target.value))}
+                              className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:border-sky-500 outline-none transition-all font-bold text-slate-900"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">Temp. Ref. (°C)</label>
+                            <input 
+                              type="number" 
+                              step="0.1"
+                              value={formData.temperatureRef}
+                              onChange={(e) => updateTechnicalField('temperatureRef', parseFloat(e.target.value))}
+                              className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:border-sky-500 outline-none transition-all font-bold text-slate-900"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">ΔT (°C)</label>
+                            <div className="w-full px-4 py-3 bg-slate-200/50 border border-slate-200 rounded-xl font-extrabold text-sky-600 flex items-center justify-center">
+                              {formData.deltaT}
+                            </div>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-bold text-slate-400 uppercase ml-1">Carga (%)</label>
+                            <input 
+                              type="number" 
+                              value={formData.loadPercent}
+                              onChange={(e) => updateTechnicalField('loadPercent', parseInt(e.target.value))}
+                              className="w-full px-4 py-3 bg-white border border-slate-200 rounded-xl focus:border-sky-500 outline-none transition-all font-bold text-slate-900"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2 border-t border-slate-200/50">
+                          <div className="space-y-1">
+                            <label className="text-[9px] font-bold text-slate-400 uppercase ml-1">Emissividade (ε)</label>
+                            <input 
+                              type="number" 
+                              step="0.01"
+                              max="1"
+                              value={formData.emissivity}
+                              onChange={(e) => updateTechnicalField('emissivity', parseFloat(e.target.value))}
+                              className="w-full px-3 py-2 bg-white/50 border border-slate-100 rounded-lg text-xs font-bold text-slate-600"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[9px] font-bold text-slate-400 uppercase ml-1">Tamb (°C)</label>
+                            <input 
+                              type="number" 
+                              step="0.1"
+                              value={formData.ambientTemp}
+                              onChange={(e) => updateTechnicalField('ambientTemp', parseFloat(e.target.value))}
+                              className="w-full px-3 py-2 bg-white/50 border border-slate-100 rounded-lg text-xs font-bold text-slate-600"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[9px] font-bold text-slate-400 uppercase ml-1">Umidade (%)</label>
+                            <input 
+                              type="number" 
+                              value={formData.humidity}
+                              onChange={(e) => updateTechnicalField('humidity', parseInt(e.target.value))}
+                              className="w-full px-3 py-2 bg-white/50 border border-slate-100 rounded-lg text-xs font-bold text-slate-600"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[9px] font-bold text-slate-400 uppercase ml-1">Distância (m)</label>
+                            <input 
+                              type="number" 
+                              step="0.1"
+                              value={formData.distance}
+                              onChange={(e) => updateTechnicalField('distance', parseFloat(e.target.value))}
+                              className="w-full px-3 py-2 bg-white/50 border border-slate-100 rounded-lg text-xs font-bold text-slate-600"
+                            />
+                          </div>
+                        </div>
+                      </div>
+
                       <div className="space-y-1.5">
-                        <label className="text-xs font-bold text-slate-400 uppercase ml-1">Nível de Severidade</label>
+                        <label className="text-xs font-bold text-slate-400 uppercase ml-1">Severidade (Critério Técnico)</label>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
                            {Object.values(Severity).map((level) => (
                              <button

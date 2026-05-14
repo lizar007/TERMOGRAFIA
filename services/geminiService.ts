@@ -9,6 +9,9 @@ export interface AnalysisResult {
   possibleCause: string;
   recommendation: string;
   severity: Severity;
+  temperatureMax?: number;
+  temperatureRef?: number;
+  emissivity?: number;
 }
 
 export const analyzeThermalImage = async (base64Image: string): Promise<AnalysisResult> => {
@@ -28,7 +31,7 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+      model: 'gemini-2.0-flash',
       contents: {
         parts: [
           {
@@ -38,7 +41,11 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
             }
           },
           {
-            text: "Analise esta imagem térmica industrial. Identifique o problema (ex: superaquecimento em disjuntor, motor, conexão frouxa). Extraia um título curto, uma descrição técnica, causa provável, recomendação de reparo e nível de severidade. Responda APENAS com o JSON."
+            text: `Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. 
+            Identifique anomalias térmicas (ex: conexões frouxas, sobrecarga, desequilíbrio de fases). 
+            Extraia um título objetivo, descrição técnica usando terminologia da NBR 15424, causa provável, recomendação de reparo e nível de severidade.
+            Estime também valores técnicos verossímeis baseados no visual: Temperatura Máxima (estimada), Temperatura de Referência (estimada) e Emissividade sugerida para o material detectado.
+            Responda APENAS com o JSON.`
           }
         ]
       },
@@ -47,15 +54,18 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            title: { type: Type.STRING, description: "Título curto do problema identificado" },
+            title: { type: Type.STRING, description: "Título técnico conforme NBR 15424" },
             description: { type: Type.STRING, description: "Descrição detalhada da anomalia térmica" },
             possibleCause: { type: Type.STRING, description: "Causa provável do aquecimento" },
-            recommendation: { type: Type.STRING, description: "Ação recomendada para correção" },
+            recommendation: { type: Type.STRING, description: "Ação recomendada para correção técnica" },
             severity: { 
               type: Type.STRING, 
               enum: ["Baixa", "Média", "Alta", "Crítica"],
               description: "Nível de severidade da anomalia"
-            }
+            },
+            temperatureMax: { type: Type.NUMBER, description: "Temperatura máxima estimada no ponto quente" },
+            temperatureRef: { type: Type.NUMBER, description: "Temperatura de referência estimada no ponto frio" },
+            emissivity: { type: Type.NUMBER, description: "Emissividade sugerida para o material identificado (ex: 0.95)" }
           },
           required: ["title", "description", "possibleCause", "recommendation", "severity"]
         }

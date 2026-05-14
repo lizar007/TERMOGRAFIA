@@ -33,8 +33,17 @@ export interface InspectionItem {
   possibleCause: string;
   recommendation: string;
   severity: Severity;
-  temperatureMax?: number;
-  temperatureAvg?: number;
+  
+  // NBR 16818 / 16969 Technical Parameters
+  temperatureMax: number;
+  temperatureRef: number; // Reference point temperature
+  deltaT: number;        // Max - Ref
+  emissivity: number;
+  reflectedTemp: number;
+  distance: number;      // in meters
+  ambientTemp: number;
+  humidity: number;      // in %
+  loadPercent?: number;  // Optional, for electrical systems NBR 15763
 }
 
 export interface Report {

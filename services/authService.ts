@@ -4,8 +4,6 @@ import {
     onAuthStateChanged, 
     User as FirebaseUser, 
     createUserWithEmailAndPassword, 
-    signInWithPopup, 
-    GoogleAuthProvider,
     updatePassword,
     sendPasswordResetEmail
 } from 'firebase/auth';
@@ -31,29 +29,6 @@ export const requestPasswordReset = async (username: string): Promise<void> => {
         await sendPasswordResetEmail(auth, email);
     } catch (e: any) {
         throw new Error(`Erro ao solicitar redefinição: ${e.message}`);
-    }
-};
-
-export const signInWithGoogle = async (): Promise<User | null> => {
-    try {
-        const provider = new GoogleAuthProvider();
-        const userCredential = await signInWithPopup(auth, provider);
-        const userData = await getUserById(userCredential.user.uid);
-        
-        if (!userData) {
-            const newUser: User = {
-                id: userCredential.user.uid,
-                username: userCredential.user.email?.split('@')[0] || 'google_user',
-                name: userCredential.user.displayName || 'Usuário Google',
-                role: 'ADMIN' // Default to admin for easier first access
-            };
-            await saveUser(newUser);
-            return newUser;
-        }
-        return userData;
-    } catch (e) {
-        console.error("Google sign in failed", e);
-        throw e;
     }
 };
 
@@ -168,7 +143,7 @@ export const login = async (username: string, password: string): Promise<User | 
             
             // Map common error codes to internal Error with better messages
             if (signInError.code === 'auth/invalid-credential' || signInError.code === 'auth/invalid-login-credentials' || signInError.code === 'auth/wrong-password') {
-                throw new Error("Credenciais inválidas. Verifique seu usuário e senha ou use o Entrar com Google.");
+                throw new Error("Credenciais inválidas. Verifique seu usuário e senha.");
             }
             
             throw signInError;

@@ -80,8 +80,8 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
     try {
       await saveCompanySettings(settings);
       alert('Configurações salvas com sucesso!');
-    } catch (error) {
-      alert('Erro ao salvar configurações.');
+    } catch (error: any) {
+      alert('Erro ao salvar configurações: ' + (error.message || error));
     } finally {
       setIsLoading(false);
     }
@@ -174,7 +174,7 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
 
   const tabs = [
     { id: 'company', label: 'Empresa', icon: Building2 },
-    { id: 'ai', label: 'Inteligência AI', icon: BrainCircuit },
+    { id: 'ai', label: 'Integrações & IA', icon: BrainCircuit },
     { id: 'users', label: 'Usuários', icon: UserCircle },
   ];
 
@@ -335,7 +335,7 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
                         </div>
                       </div>
 
-                      <div className="col-span-full space-y-4">
+                      <div className="col-span-full space-y-4 pt-4 border-t border-slate-100">
                         <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Endereço Completo</label>
                         <div className="relative">
                           <MapPin className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300" size={20} />
@@ -367,44 +367,86 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
                         <BrainCircuit size={28} />
                       </div>
                       <div>
-                        <h2 className="text-2xl font-bold text-slate-900">Inteligência Artificial</h2>
-                        <p className="text-sm text-slate-500">Configurações do motor de análise térmica (Gemini).</p>
+                        <h2 className="text-2xl font-bold text-slate-900">Integrações Técnicas</h2>
+                        <p className="text-sm text-slate-500">Configurações de API e Segurança do sistema.</p>
                       </div>
                     </div>
 
-                    <div className="p-8 bg-slate-900 text-white rounded-[32px] mb-8">
-                      <div className="flex items-start gap-4">
-                        <Shield className="text-sky-400 mt-1 shrink-0" size={24} />
-                        <div>
-                          <h4 className="font-bold text-lg mb-2">Chave da Google AI Studio</h4>
-                          <p className="text-sm text-slate-400 leading-relaxed">
-                            O ThermoReport utiliza o modelo Gemini Pro Vision para analisar suas imagens térmicas. Se você rodar em sua própria infraestrutura, precisará inserir sua própria chave de API aqui.
-                          </p>
-                          <a 
-                            href="https://aistudio.google.com/app/apikey" 
-                            target="_blank" 
-                            rel="noopener noreferrer"
-                            className="inline-block mt-4 text-sky-400 font-bold text-sm hover:underline"
-                          >
-                            Obter chave gratuita no Google AI Studio →
-                          </a>
+                    <div className="grid grid-cols-1 gap-12">
+                      {/* AI SECTION */}
+                      <div className="space-y-6">
+                        <div className="p-8 bg-slate-900 text-white rounded-[32px]">
+                          <div className="flex items-start gap-4">
+                            <BrainCircuit className="text-sky-400 mt-1 shrink-0" size={24} />
+                            <div>
+                              <h4 className="font-bold text-lg mb-2">Chave da Google AI Studio</h4>
+                              <p className="text-sm text-slate-400 leading-relaxed">
+                                O ThermoReport utiliza o modelo Gemini Pro Vision para analisar suas imagens térmicas. Insira sua chave de API aqui para habilitar a análise automática.
+                              </p>
+                              <a 
+                                href="https://aistudio.google.com/app/apikey" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="inline-block mt-4 text-sky-400 font-bold text-sm hover:underline"
+                              >
+                                Obter chave gratuita no Google AI Studio →
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest px-2">Gemini API Key</label>
+                          <div className="relative">
+                            <Key className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300" size={20} />
+                            <input 
+                              type="password"
+                              value={settings.geminiApiKey || ''}
+                              onChange={(e) => setSettings({ ...settings, geminiApiKey: e.target.value })}
+                              className="w-full pl-16 pr-8 py-5 bg-slate-50 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold text-slate-900 placeholder:text-slate-300"
+                              placeholder="Digite ou cole sua chave aqui..."
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <div className="space-y-4">
-                      <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest">Gemini API Key</label>
-                      <div className="relative">
-                        <Key className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300" size={20} />
-                        <input 
-                          type="password"
-                          value={settings.geminiApiKey}
-                          onChange={(e) => setSettings({ ...settings, geminiApiKey: e.target.value })}
-                          className="w-full pl-16 pr-8 py-5 bg-slate-50 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold text-slate-900 placeholder:text-slate-300"
-                          placeholder="Digite ou cole sua chave aqui..."
-                        />
+                      {/* RECAPTCHA SECTION */}
+                      <div className="space-y-6 pt-12 border-t border-slate-100">
+                        <div className="p-8 bg-slate-50 border border-slate-200 text-slate-700 rounded-[32px]">
+                          <div className="flex items-start gap-4">
+                            <Shield className="text-indigo-500 mt-1 shrink-0" size={24} />
+                            <div>
+                              <h4 className="font-bold text-lg mb-2 text-slate-900">Google reCAPTCHA v2</h4>
+                              <p className="text-sm text-slate-500 leading-relaxed">
+                                Proteja sua tela de login contra ataques de força bruta usando o reCAPTCHA "Não sou um robô".
+                              </p>
+                              <a 
+                                href="https://www.google.com/recaptcha/admin" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                className="inline-block mt-4 text-indigo-500 font-bold text-sm hover:underline"
+                              >
+                                Configurar reCAPTCHA no Console Admin →
+                              </a>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-4">
+                          <label className="block text-xs font-bold text-slate-400 uppercase tracking-widest px-2">reCAPTCHA v2 Site Key</label>
+                          <div className="relative">
+                            <Key className="absolute left-6 top-1/2 -translate-y-1/2 text-slate-300" size={20} />
+                            <input 
+                              type="text"
+                              value={settings.recaptchaSiteKey || ''}
+                              onChange={(e) => setSettings({ ...settings, recaptchaSiteKey: e.target.value })}
+                              className="w-full pl-16 pr-8 py-5 bg-slate-50 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-indigo-500 outline-none transition-all font-bold text-slate-900 placeholder:text-slate-300"
+                              placeholder="Ex: 6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+                            />
+                          </div>
+                          <p className="text-[10px] text-slate-400 italic px-2">O ThermoReport utiliza apenas a chave de site para verificação do usuário no carregamento do login.</p>
+                        </div>
                       </div>
-                      <p className="text-[10px] text-slate-400 mt-2 italic px-2">Suas chaves são salvas de forma segura e usadas apenas para as requisições de análise.</p>
                     </div>
                   </section>
                 </motion.div>
