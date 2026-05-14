@@ -1,7 +1,38 @@
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser, createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { 
+    signInWithEmailAndPassword, 
+    signOut, 
+    onAuthStateChanged, 
+    User as FirebaseUser, 
+    createUserWithEmailAndPassword, 
+    signInWithPopup, 
+    GoogleAuthProvider,
+    updatePassword,
+    sendPasswordResetEmail
+} from 'firebase/auth';
 import { auth } from './firebase';
 import { User, UserRole } from "../types";
 import { getUserById, getUsers, saveUser, getCompanySettings, saveCompanySettings } from "./storageService";
+
+export const changePassword = async (newPassword: string): Promise<void> => {
+    if (!auth.currentUser) throw new Error("Usuário não autenticado.");
+    try {
+        await updatePassword(auth.currentUser, newPassword);
+    } catch (e: any) {
+        if (e.code === 'auth/requires-recent-login') {
+            throw new Error("Por segurança, você precisa sair e entrar novamente antes de alterar sua senha.");
+        }
+        throw new Error(`Erro ao alterar senha: ${e.message}`);
+    }
+};
+
+export const requestPasswordReset = async (username: string): Promise<void> => {
+    const email = username.includes('@') ? username : `${username}@thermoreport.app`;
+    try {
+        await sendPasswordResetEmail(auth, email);
+    } catch (e: any) {
+        throw new Error(`Erro ao solicitar redefinição: ${e.message}`);
+    }
+};
 
 export const signInWithGoogle = async (): Promise<User | null> => {
     try {

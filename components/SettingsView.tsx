@@ -15,11 +15,12 @@ import {
   MapPin,
   Globe,
   Loader2,
-  Key
+  Key,
+  Pencil
 } from 'lucide-react';
 import { CompanySettings, User, UserRole } from '../types';
-import { getCompanySettings, saveCompanySettings, getUsers, deleteUser } from '../services/storageService';
-import { createNewUser } from '../services/authService';
+import { getCompanySettings, saveCompanySettings, getUsers, deleteUser, saveUser } from '../services/storageService';
+import { createNewUser, changePassword, requestPasswordReset } from '../services/authService';
 import { motion, AnimatePresence } from 'motion/react';
 
 interface Props {
@@ -31,6 +32,8 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
   const [activeTab, setActiveTab] = useState<'company' | 'ai' | 'users'>('company');
   const [isLoading, setIsLoading] = useState(false);
   const [showAddUser, setShowAddUser] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [editPassword, setEditPassword] = useState('');
   
   // User Form State
   const [newUser, setNewUser] = useState({
@@ -95,6 +98,43 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
       alert('Usuário criado com sucesso!');
     } catch (error: any) {
       alert(error.message || 'Erro ao criar usuário.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleUpdateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingUser) return;
+    
+    setIsLoading(true);
+    try {
+      // Update basics in Firestore
+      await saveUser(editingUser);
+      
+      // Update password if provided
+      if (editPassword) {
+        if (editingUser.id === currentUser?.id) {
+          await changePassword(editPassword);
+          setEditPassword('');
+          alert('Dados e senha atualizados com sucesso!');
+        } else {
+          // Explaining constraints
+          alert('Informações atualizadas. Nota: Por segurança do Firebase, administradores não podem alterar diretamente a senha de outros usuários. Uma solicitação de redefinição foi preparada.');
+          try {
+            await requestPasswordReset(editingUser.username);
+          } catch (resetError) {
+            console.error("Auth reset failed", resetError);
+          }
+        }
+      } else {
+        alert('Usuário atualizado com sucesso!');
+      }
+
+      setUsers(users.map(u => u.id === editingUser.id ? editingUser : u));
+      setEditingUser(null);
+    } catch (error: any) {
+      alert(error.message || 'Erro ao atualizar usuário.');
     } finally {
       setIsLoading(false);
     }
@@ -412,13 +452,22 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
                             </div>
                           </div>
                           
-                          <button 
-                            onClick={() => handleDeleteUser(u.id)}
-                            className="p-3 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all md:opacity-0 group-hover:opacity-100"
-                            title="Excluir Usuário"
-                          >
-                            <Trash2 size={20} />
-                          </button>
+                          <div className="flex items-center gap-1">
+                            <button 
+                              onClick={() => setEditingUser(u)}
+                              className="p-3 text-slate-300 hover:text-sky-500 hover:bg-sky-50 rounded-xl transition-all md:opacity-0 group-hover:opacity-100"
+                              title="Editar Usuário"
+                            >
+                              <Pencil size={20} />
+                            </button>
+                            <button 
+                              onClick={() => handleDeleteUser(u.id)}
+                              className="p-3 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all md:opacity-0 group-hover:opacity-100"
+                              title="Excluir Usuário"
+                            >
+                              <Trash2 size={20} />
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -531,6 +580,129 @@ export const SettingsView: React.FC<Props> = ({ onBack, currentUser }) => {
                     >
                       {isLoading ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
                       Salvar Cadastro
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Edit User Modal */}
+      <AnimatePresence>
+        {editingUser && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+            <motion.div 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                setEditingUser(null);
+                setEditPassword('');
+              }}
+              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+            />
+            <motion.div 
+              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: 20 }}
+              className="relative w-full max-w-lg bg-white rounded-[40px] shadow-2xl overflow-hidden"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="p-8 md:p-12">
+                <div className="flex items-center gap-4 mb-8">
+                  <div className="w-12 h-12 bg-sky-50 text-sky-500 rounded-2xl flex items-center justify-center">
+                    <Pencil size={28} />
+                  </div>
+                  <div>
+                    <h3 className="text-2xl font-bold text-slate-900">Editar Usuário</h3>
+                    <p className="text-sm text-slate-500">Alterar dados do colaborador.</p>
+                  </div>
+                </div>
+
+                <form onSubmit={handleUpdateUser} className="space-y-6">
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">Nome Completo</label>
+                    <input 
+                      type="text"
+                      required
+                      value={editingUser.name}
+                      onChange={e => setEditingUser({...editingUser, name: e.target.value})}
+                      className="w-full px-6 py-4 bg-slate-50 border-2 border-transparent rounded-[20px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold"
+                      placeholder="Ex: João Silva"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">Usuário (Não alterável)</label>
+                    <input 
+                      type="text"
+                      disabled
+                      value={editingUser.username}
+                      className="w-full px-6 py-4 bg-slate-50 border-2 border-transparent rounded-[20px] outline-none transition-all font-bold opacity-50 cursor-not-allowed"
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">Nível de Acesso</label>
+                    <div className="grid grid-cols-2 gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setEditingUser({...editingUser, role: 'OPERATOR'})}
+                        className={`py-4 rounded-[20px] font-bold border-2 transition-all ${editingUser.role === 'OPERATOR' ? 'bg-sky-50 border-sky-500 text-sky-600' : 'bg-slate-50 border-transparent text-slate-400'}`}
+                      >
+                        Operador
+                      </button>
+                      <button
+                        type="button"
+                        disabled={editingUser.id === currentUser?.id}
+                        onClick={() => setEditingUser({...editingUser, role: 'ADMIN'})}
+                        className={`py-4 rounded-[20px] font-bold border-2 transition-all ${editingUser.role === 'ADMIN' ? 'bg-slate-900 border-slate-900 text-white shadow-lg shadow-slate-900/20' : 'bg-slate-50 border-transparent text-slate-400'} ${editingUser.id === currentUser?.id ? 'opacity-50 cursor-not-allowed' : ''}`}
+                        title={editingUser.id === currentUser?.id ? "Você não pode alterar seu próprio nível Administrativo aqui" : ""}
+                      >
+                        Admin
+                      </button>
+                    </div>
+                    {editingUser.id === currentUser?.id && (
+                      <p className="text-[10px] text-slate-400 mt-2 italic px-2">Por segurança, você não pode alterar seu próprio nível de acesso.</p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="text-xs font-bold text-slate-400 uppercase tracking-widest px-2">Nova Senha (Opcional)</label>
+                    <input 
+                      type="password"
+                      value={editPassword}
+                      onChange={e => setEditPassword(e.target.value)}
+                      className="w-full px-6 py-4 bg-slate-50 border-2 border-transparent rounded-[20px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold"
+                      placeholder="Deixe em branco para manter"
+                    />
+                    {editingUser.id !== currentUser?.id && editPassword && (
+                      <p className="text-[10px] text-orange-500 mt-2 italic px-2">
+                        Nota: Como administrador, você só pode solicitar a redefinição de senha para outros usuários via e-mail.
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="flex gap-4 pt-4">
+                    <button 
+                      type="button"
+                      onClick={() => {
+                        setEditingUser(null);
+                        setEditPassword('');
+                      }}
+                      className="flex-1 py-4 text-slate-400 font-bold hover:text-slate-900 transition-colors"
+                    >
+                      Cancelar
+                    </button>
+                    <button 
+                      type="submit"
+                      disabled={isLoading}
+                      className="flex-1 py-4 bg-sky-500 text-white rounded-[20px] font-bold shadow-xl shadow-sky-500/20 hover:bg-sky-600 transition-all flex items-center justify-center gap-2"
+                    >
+                      {isLoading ? <Loader2 size={20} className="animate-spin" /> : <Save size={20} />}
+                      Atualizar
                     </button>
                   </div>
                 </form>
