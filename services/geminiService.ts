@@ -15,18 +15,38 @@ export interface AnalysisResult {
 }
 
 export const analyzeThermalImage = async (base64Image: string): Promise<AnalysisResult> => {
-  // Clean the base64 string if it contains the data URL prefix
   const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
-
-  // Determine API Key: Try settings first, then env var
   const settings = await getCompanySettings();
   const apiKey = settings?.geminiApiKey || process.env.API_KEY;
 
   if (!apiKey) {
-      throw new Error("Chave de API do Gemini não configurada. Por favor, adicione-a na tela de Configurações.");
+      throw new Error("Chave de API do Gemini não configurada. Por favor, adicione-a na tela de Ajustes -> Inteligência AI.");
   }
 
-  // Initialize client dynamically with the correct key
+  // Se estivermos em produção (Hostinger), preferimos usar o proxy PHP para segurança e bypass de CORS
+  const isProduction = window.location.hostname !== 'localhost' && !window.location.hostname.includes('run.app');
+  
+  if (isProduction) {
+    try {
+      const phpResponse = await fetch('/api/analyze.php', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: cleanBase64, apiKey })
+      });
+      
+      if (phpResponse.ok) {
+          const data = await phpResponse.json();
+          // O proxy PHP retorna a estrutura bruta do Gemini
+          const text = data.candidates[0].content.parts[0].text;
+          const result = JSON.parse(text);
+          return formatResult(result);
+      }
+    } catch (e) {
+      console.warn("Falha ao usar proxy PHP, tentando conexão direta...", e);
+    }
+  }
+
+  // Conexão Direta (Fallback ou Dev)
   const ai = new GoogleGenAI({ apiKey });
 
   try {
@@ -34,18 +54,11 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
       model: 'gemini-2.0-flash',
       contents: {
         parts: [
-          {
-            inlineData: {
-              mimeType: 'image/jpeg',
-              data: cleanBase64
-            }
-          },
+          { inlineData: { mimeType: 'image/jpeg', data: cleanBase64 } },
           {
             text: `Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. 
-            Identifique anomalias térmicas (ex: conexões frouxas, sobrecarga, desequilíbrio de fases). 
-            Extraia um título objetivo, descrição técnica usando terminologia da NBR 15424, causa provável, recomendação de reparo e nível de severidade.
-            Estime também valores técnicos verossímeis baseados no visual: Temperatura Máxima (estimada), Temperatura de Referência (estimada) e Emissividade sugerida para o material detectado.
-            Responda APENAS com o JSON.`
+            Identifique anomalias térmicas. Extraia título, descrição técnica NBR 15424, causa provável, recomendação e severidade.
+            Estime: Temperatura Máxima, Temperatura de Referência e Emissividade. Responda APENAS em JSON.`
           }
         ]
       },
@@ -54,30 +67,33 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
         responseSchema: {
           type: Type.OBJECT,
           properties: {
-            title: { type: Type.STRING, description: "Título técnico conforme NBR 15424" },
-            description: { type: Type.STRING, description: "Descrição detalhada da anomalia térmica" },
-            possibleCause: { type: Type.STRING, description: "Causa provável do aquecimento" },
-            recommendation: { type: Type.STRING, description: "Ação recomendada para correção técnica" },
-            severity: { 
-              type: Type.STRING, 
-              enum: ["Baixa", "Média", "Alta", "Crítica"],
-              description: "Nível de severidade da anomalia"
-            },
-            temperatureMax: { type: Type.NUMBER, description: "Temperatura máxima estimada no ponto quente" },
-            temperatureRef: { type: Type.NUMBER, description: "Temperatura de referência estimada no ponto frio" },
-            emissivity: { type: Type.NUMBER, description: "Emissividade sugerida para o material identificado (ex: 0.95)" }
+            title: { type: Type.STRING },
+            description: { type: Type.STRING },
+            possibleCause: { type: Type.STRING },
+            recommendation: { type: Type.STRING },
+            severity: { type: Type.STRING, enum: ["Baixa", "Média", "Alta", "Crítica"] },
+            temperatureMax: { type: Type.NUMBER },
+            temperatureRef: { type: Type.NUMBER },
+            emissivity: { type: Type.NUMBER }
           },
           required: ["title", "description", "possibleCause", "recommendation", "severity"]
         }
       }
     });
 
-    const text = response.text;
-    if (!text) throw new Error("No response from Gemini");
+    if (!response.text) throw new Error("Sem resposta da IA");
+    return formatResult(JSON.parse(response.text));
 
-    const result = JSON.parse(text);
-    
-    // Map string to Enum
+  } catch (error: any) {
+    console.error("Error analyzing image:", error);
+    if (error.message?.includes('API_KEY_INVALID') || error.message?.includes('400')) {
+        throw new Error("Chave de API Inválida. Gere uma nova chave no Google AI Studio e cole em Ajustes.");
+    }
+    throw new Error("Falha na análise. Verifique sua Chave de API ou limite de uso.");
+  }
+};
+
+const formatResult = (result: any): AnalysisResult => {
     let mappedSeverity = Severity.LOW;
     switch(result.severity) {
         case 'Média': mappedSeverity = Severity.MEDIUM; break;
@@ -85,14 +101,5 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
         case 'Crítica': mappedSeverity = Severity.CRITICAL; break;
         default: mappedSeverity = Severity.LOW;
     }
-
-    return {
-      ...result,
-      severity: mappedSeverity
-    };
-
-  } catch (error) {
-    console.error("Error analyzing image:", error);
-    throw new Error("Falha na análise da imagem. Verifique sua Chave de API ou a conexão.");
-  }
+    return { ...result, severity: mappedSeverity };
 };
