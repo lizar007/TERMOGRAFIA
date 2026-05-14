@@ -42,8 +42,8 @@ $payload = [
             "parts" => [
                 ["text" => "Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. Identifique anomalias térmicas. Extraia título técnico, descrição técnica NBR 15424, causa provável, recomendação e severidade (Baixa, Média, Alta, Crítica). Estime Temperatura Máxima, Temperatura de Referência e Emissividade. Responda APENAS JSON."],
                 [
-                    "inlineData" => [
-                        "mimeType" => "image/jpeg",
+                    "inline_data" => [
+                        "mime_type" => "image/jpeg",
                         "data" => $imageContent
                     ]
                 ]
@@ -51,11 +51,11 @@ $payload = [
         ]
     ],
     "generationConfig" => [
-        "responseMimeType" => "application/json"
+        "response_mime_type" => "application/json"
     ]
 ];
 
-$ch = curl_init("https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . $apiKey);
+$ch = curl_init("https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=" . $apiKey);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
