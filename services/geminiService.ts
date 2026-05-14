@@ -36,13 +36,25 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
       
       if (phpResponse.ok) {
           const data = await phpResponse.json();
-          // O proxy PHP retorna a estrutura bruta do Gemini
-          const text = data.candidates[0].content.parts[0].text;
-          const result = JSON.parse(text);
-          return formatResult(result);
+          
+          if (data.error) {
+              if (data.error.includes('429') || data.error.toLowerCase().includes('quota')) {
+                  throw new Error("Limite de cota do Google AI Studio atingido. Aguarde alguns minutos ou use outra chave.");
+              }
+              throw new Error(data.error);
+          }
+
+          if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
+              const text = data.candidates[0].content.parts[0].text;
+              const result = JSON.parse(text);
+              return formatResult(result);
+          }
+      } else if (phpResponse.status === 404) {
+          console.error("Arquivo /api/analyze.php não encontrado no servidor.");
       }
-    } catch (e) {
-      console.warn("Falha ao usar proxy PHP, tentando conexão direta...", e);
+    } catch (e: any) {
+      console.warn("Falha ao usar proxy PHP:", e.message);
+      if (e.message.includes("Limite de cota")) throw e;
     }
   }
 
@@ -51,7 +63,7 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
 
   try {
     const response = await ai.models.generateContent({
-      model: 'gemini-2.0-flash',
+      model: 'gemini-1.5-flash',
       contents: {
         parts: [
           { inlineData: { mimeType: 'image/jpeg', data: cleanBase64 } },
@@ -86,10 +98,17 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
 
   } catch (error: any) {
     console.error("Error analyzing image:", error);
-    if (error.message?.includes('API_KEY_INVALID') || error.message?.includes('400')) {
-        throw new Error("Chave de API Inválida. Gere uma nova chave no Google AI Studio e cole em Ajustes.");
+    const errorMsg = error.message || String(error);
+    
+    if (errorMsg.includes('429') || errorMsg.toLowerCase().includes('quota') || errorMsg.includes('RESOURCE_EXHAUSTED')) {
+        throw new Error("Limite de cota excedido (Quota Exceeded). O Google permite poucas análises por minuto na versão gratuita. Aguarde um instante.");
     }
-    throw new Error("Falha na análise. Verifique sua Chave de API ou limite de uso.");
+    
+    if (errorMsg.includes('API_KEY_INVALID') || errorMsg.includes('400')) {
+        throw new Error("Chave de API Inválida. Verifique em Ajustes se a chave está correta.");
+    }
+    
+    throw new Error("Falha na análise: " + errorMsg);
   }
 };
 
