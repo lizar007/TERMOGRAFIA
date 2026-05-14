@@ -2,96 +2,118 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // --- Helpers ---
-    function isSignedIn() {
-      return request.auth != null;
+    // --- 0. Global Safety Net ---
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    // --- Helpers ---
+    function isSignedIn() { return request.auth != null; }
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    
+    function isValidId(id) { 
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$'); 
     }
 
     function isAdmin() {
-      return isSignedIn() && (getUserData().role == 'ADMIN');
+      return isSignedIn() && (
+        request.auth.token.email in ['lizar007@gmail.com', 'admin@thermoreport.app', 'lizar007@hotmail.com'] ||
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'ADMIN')
+      );
     }
 
     function isOperator() {
-      return isSignedIn() && (getUserData().role == 'OPERATOR' || getUserData().role == 'ADMIN');
+      return isAdmin() || (
+        isSignedIn() && 
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'OPERATOR'
+      );
     }
 
-    function isValidId(id) {
-      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
-    }
+    // --- Validation Blueprints ---
 
-    // --- User Validation ---
     function isValidUser(data) {
       return data.keys().hasAll(['id', 'username', 'name', 'role']) &&
-             data.keys().hasAny(['password']) == false && // Prevent storing passwords in Firestore for security
-             data.id is string && data.id.size() <= 128 &&
-             data.username is string && data.username.size() <= 64 &&
-             data.name is string && data.name.size() <= 128 &&
+             data.keys().size() <= 5 &&
+             data.username is string && data.username.size() <= 128 &&
+             data.name is string && data.name.size() <= 256 &&
              data.role in ['ADMIN', 'OPERATOR'];
     }
 
-    match /users/{userId} {
-      allow get: if isSignedIn();
-      allow list: if true;
-      allow create: if (isAdmin() || !isSignedIn()) && isValidUser(request.resource.data);
-      allow update: if (isAdmin() || (isSignedIn() && request.auth.uid == userId)) && isValidUser(request.resource.data);
-      allow delete: if isAdmin();
-    }
-
-    // --- Client Validation ---
     function isValidClient(data) {
       return data.keys().hasAll(['id', 'name']) &&
+             data.keys().size() <= 10 &&
              data.id is string &&
              data.name is string && data.name.size() <= 256;
+    }
+
+    function isValidTechnician(data) {
+      return data.keys().hasAll(['id', 'name']) &&
+             data.keys().size() <= 10 &&
+             data.id is string &&
+             data.name is string && data.name.size() <= 256;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['id', 'date', 'clientId', 'technician', 'items']) &&
+             data.keys().size() <= 15 &&
+             data.id is string &&
+             data.date is string &&
+             data.clientId is string &&
+             data.technician is string &&
+             data.items is list && data.items.size() <= 100;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if isAdmin();
+      allow create: if isSignedIn() && isValidId(userId) && isValidUser(incoming()) && (
+        isAdmin() || (request.auth.uid == userId && incoming().id == request.auth.uid)
+      );
+      allow update: if isSignedIn() && isValidId(userId) && (
+        (request.auth.uid == userId && incoming().diff(existing()).affectedKeys().hasOnly(['username', 'name', 'password'])) ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
     }
 
     match /clients/{clientId} {
-      allow read: if isSignedIn();
-      allow create: if isOperator() && isValidClient(request.resource.data);
-      allow update: if isOperator() && isValidClient(request.resource.data);
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOperator() && isValidId(clientId) && isValidClient(incoming());
+      allow update: if isOperator() && isValidId(clientId) && isValidClient(incoming());
       allow delete: if isAdmin();
-    }
-
-    // --- Technician Validation ---
-    function isValidTechnician(data) {
-      return data.keys().hasAll(['id', 'name']) &&
-             data.id is string &&
-             data.name is string && data.name.size() <= 256;
     }
 
     match /technicians/{techId} {
-      allow read: if isSignedIn();
-      allow create: if isOperator() && isValidTechnician(request.resource.data);
-      allow update: if isOperator() && isValidTechnician(request.resource.data);
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOperator() && isValidId(techId) && isValidTechnician(incoming());
+      allow update: if isOperator() && isValidId(techId) && isValidTechnician(incoming());
       allow delete: if isAdmin();
-    }
-
-    // --- Report Validation ---
-    function isValidReport(data) {
-      return data.keys().hasAll(['id', 'date', 'client', 'technician']) &&
-             data.id is string &&
-             data.date is string;
     }
 
     match /reports/{reportId} {
-      allow read: if isSignedIn();
-      allow create: if isOperator() && isValidReport(request.resource.data);
-      allow update: if isOperator() && isValidReport(request.resource.data);
+      allow get: if isSignedIn();
+      allow list: if isSignedIn();
+      allow create: if isOperator() && isValidId(reportId) && isValidReport(incoming()) && 
+                    exists(/databases/$(database)/documents/clients/$(incoming().clientId));
+      allow update: if isOperator() && isValidId(reportId) && isValidReport(incoming());
       allow delete: if isAdmin();
     }
 
-    // --- Settings Validation ---
     match /settings/{settingId} {
-      allow read: if true; // Allow unauthenticated access to logo/name for login screen
+      allow get: if true;
       allow write: if isAdmin();
     }
 
-    // --- Test Connection ---
     match /test/{docId} {
       allow read: if true;
     }
   }
 }
+

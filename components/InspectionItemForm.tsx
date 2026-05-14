@@ -1,7 +1,9 @@
+
 import React, { useState, useRef } from 'react';
-import { Camera, Upload, Loader2, AlertTriangle, Save, X, Image as ImageIcon, MapPin } from 'lucide-react';
+import { Camera, Upload, Loader2, AlertTriangle, Save, X, Image as ImageIcon, MapPin, Sparkles, Thermometer, Info } from 'lucide-react';
 import { InspectionItem, Severity } from '../types';
 import { analyzeThermalImage } from '../services/geminiService';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface Props {
   onSave: (item: InspectionItem) => void;
@@ -10,6 +12,7 @@ interface Props {
 
 export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
   const [loading, setLoading] = useState(false);
+  const [activeTab, setActiveTab] = useState<'images' | 'details'>('images');
   const [thermalImg, setThermalImg] = useState<string | null>(null);
   const [visualImg, setVisualImg] = useState<string | null>(null);
   
@@ -34,10 +37,8 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
       const base64 = reader.result as string;
       if (type === 'thermal') {
         setThermalImg(base64);
-        // Trigger AI Analysis automatically upon upload if fields are empty
-        if (!formData.description) {
-          await runAnalysis(base64);
-        }
+        // Instant check - move to details if AI finishes or set loading
+        await runAnalysis(base64);
       } else {
         setVisualImg(base64);
       }
@@ -55,10 +56,12 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
         description: result.description,
         possibleCause: result.possibleCause,
         recommendation: result.recommendation,
-        severity: result.severity
+        severity: result.severity as Severity
       }));
+      // Auto-switch to details after AI analysis
+      setTimeout(() => setActiveTab('details'), 500);
     } catch (err) {
-      alert("Erro na análise automática. Por favor preencha manualmente.");
+      console.error("AI Analysis failed", err);
     } finally {
       setLoading(false);
     }
@@ -67,13 +70,13 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!thermalImg || !formData.title) {
-      alert("Imagem térmica e título são obrigatórios.");
+      alert("A imagem térmica e o título são obrigatórios para salvar o ponto.");
       return;
     }
 
     const newItem: InspectionItem = {
-      id: Date.now().toString(),
-      title: formData.title || 'Sem título',
+      id: `item-${Date.now()}`,
+      title: formData.title || 'Inspeção sem título',
       location: formData.location || '',
       thermalImage: thermalImg,
       visualImage: visualImg,
@@ -86,189 +89,274 @@ export const InspectionItemForm: React.FC<Props> = ({ onSave, onCancel }) => {
     onSave(newItem);
   };
 
-  const severityColors = {
-    [Severity.LOW]: 'bg-green-100 text-green-800 border-green-300',
-    [Severity.MEDIUM]: 'bg-yellow-100 text-yellow-800 border-yellow-300',
-    [Severity.HIGH]: 'bg-orange-100 text-orange-800 border-orange-300',
-    [Severity.CRITICAL]: 'bg-red-100 text-red-800 border-red-300',
+  const severityStyles = {
+    [Severity.LOW]: 'bg-emerald-50 text-emerald-700 border-emerald-200 ring-emerald-500/20',
+    [Severity.MEDIUM]: 'bg-amber-50 text-amber-700 border-amber-200 ring-amber-500/20',
+    [Severity.HIGH]: 'bg-orange-50 text-orange-700 border-orange-200 ring-orange-500/20',
+    [Severity.CRITICAL]: 'bg-rose-50 text-rose-700 border-rose-200 ring-rose-500/20',
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg p-6 mb-6 border border-slate-200">
-      <div className="flex justify-between items-center mb-4">
-        <h3 className="text-xl font-bold text-slate-800">Novo Ponto de Inspeção</h3>
-        <button onClick={onCancel} className="text-slate-500 hover:text-slate-700">
-          <X size={24} />
-        </button>
-      </div>
+    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <motion.div 
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        onClick={onCancel}
+        className="absolute inset-0 bg-slate-900/60 backdrop-blur-md"
+      />
+      
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        exit={{ opacity: 0, scale: 0.95, y: 20 }}
+        className="relative w-full max-w-4xl bg-white rounded-[40px] shadow-2xl flex flex-col md:flex-row overflow-hidden max-h-[90vh]"
+      >
+        {/* Left Side: Image Preview & Stats */}
+        <div className="w-full md:w-2/5 bg-slate-900 p-8 flex flex-col border-r border-white/5">
+           <div className="flex items-center gap-3 mb-8">
+              <div className="p-2 bg-sky-500/20 text-sky-400 rounded-xl">
+                <Thermometer size={20} />
+              </div>
+              <h3 className="text-xl font-bold text-white tracking-tight">Captura de Ponto</h3>
+           </div>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        
-        {/* Location Input - Placed prominently near images */}
-        <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Local / Identificação do Equipamento</label>
-            <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <MapPin className="h-5 w-5 text-slate-400" />
-                </div>
-                <input
-                type="text"
-                value={formData.location}
-                onChange={(e) => setFormData({...formData, location: e.target.value})}
-                className="block w-full pl-10 rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-                placeholder="Ex: Sala de Máquinas - Motor M01"
-                />
-            </div>
-        </div>
+           <div className="flex-1 space-y-6">
+              <div className="space-y-4">
+                 <div 
+                  onClick={() => fileInputRefThermal.current?.click()}
+                  className="aspect-square bg-slate-800 rounded-3xl border-2 border-dashed border-slate-700 hover:border-sky-500 hover:bg-slate-800/80 transition-all flex flex-col items-center justify-center cursor-pointer group overflow-hidden relative shadow-inner"
+                 >
+                    {thermalImg ? (
+                      <>
+                        <img src={thermalImg} alt="Thermal" className="w-full h-full object-cover" />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center backdrop-blur-sm">
+                           <Upload className="text-white" size={32} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-center px-4">
+                        <Camera className="text-slate-600 mb-2 mx-auto group-hover:text-sky-500 group-hover:scale-110 transition-all" size={40} />
+                        <p className="text-slate-400 font-bold text-sm">Imagem Térmica</p>
+                        <p className="text-[10px] text-slate-500 uppercase tracking-widest mt-1">Obrigatório</p>
+                      </div>
+                    )}
+                    <input ref={fileInputRefThermal} type="file" accept="image/*" onChange={(e) => handleImageUpload(e, 'thermal')} className="hidden" />
+                 </div>
 
-        {/* Image Upload Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          
-          {/* Thermal Image */}
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-700">Imagem Térmica *</label>
-            <div 
-              onClick={() => fileInputRefThermal.current?.click()}
-              className={`border-2 border-dashed rounded-lg h-48 flex flex-col items-center justify-center cursor-pointer transition-colors ${thermalImg ? 'border-accent bg-slate-50' : 'border-slate-300 hover:border-accent hover:bg-slate-50'}`}
-            >
-              {thermalImg ? (
-                <img src={thermalImg} alt="Thermal" className="h-full w-full object-contain rounded-lg" />
-              ) : (
-                <div className="text-center text-slate-400">
-                  <Upload size={32} className="mx-auto mb-2" />
-                  <p>Clique para carregar</p>
-                  <p className="text-xs">(Câmera ou Galeria)</p>
-                </div>
-              )}
-              <input 
-                type="file" 
-                accept="image/*" 
-                ref={fileInputRefThermal} 
-                onChange={(e) => handleImageUpload(e, 'thermal')} 
-                className="hidden" 
-              />
-            </div>
-            {thermalImg && (
-               <button 
-                 type="button"
-                 onClick={() => runAnalysis(thermalImg)}
-                 disabled={loading}
-                 className="w-full py-2 bg-indigo-600 text-white rounded-md flex items-center justify-center gap-2 hover:bg-indigo-700 transition text-sm"
-               >
-                 {loading ? <Loader2 className="animate-spin" size={16} /> : <Camera size={16} />}
-                 Reanalisar com IA
-               </button>
-            )}
-          </div>
+                 <div 
+                  onClick={() => fileInputRefVisual.current?.click()}
+                  className="aspect-[4/3] bg-slate-800 rounded-3xl border-2 border-dashed border-slate-700 hover:border-slate-500 transition-all flex flex-col items-center justify-center cursor-pointer group overflow-hidden relative shadow-inner"
+                 >
+                    {visualImg ? (
+                      <>
+                        <img src={visualImg} alt="Visual" className="w-full h-full object-cover font-bold" />
+                        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                           <Upload className="text-white" size={24} />
+                        </div>
+                      </>
+                    ) : (
+                      <div className="text-center">
+                        <ImageIcon className="text-slate-600 mb-1 mx-auto group-hover:text-slate-400 transition-colors" size={24} />
+                        <p className="text-slate-500 font-bold text-[10px] uppercase tracking-widest">Foto Digital</p>
+                      </div>
+                    )}
+                    <input ref={fileInputRefVisual} type="file" accept="image/*" onChange={(e) => handleImageUpload(e, 'visual')} className="hidden" />
+                 </div>
+              </div>
 
-          {/* Visual Image */}
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-700">Foto Digital (Local)</label>
-            <div 
-              onClick={() => fileInputRefVisual.current?.click()}
-              className={`border-2 border-dashed rounded-lg h-48 flex flex-col items-center justify-center cursor-pointer transition-colors ${visualImg ? 'border-slate-400 bg-slate-50' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50'}`}
-            >
-              {visualImg ? (
-                <img src={visualImg} alt="Visual" className="h-full w-full object-contain rounded-lg" />
-              ) : (
-                <div className="text-center text-slate-400">
-                  <ImageIcon size={32} className="mx-auto mb-2" />
-                  <p>Clique para carregar</p>
+              {loading && (
+                <div className="bg-sky-500/10 border border-sky-500/20 rounded-2xl p-4 flex items-center gap-4 animate-pulse">
+                   <div className="p-2 bg-sky-500 text-white rounded-lg">
+                      <Sparkles size={18} className="animate-spin" />
+                   </div>
+                   <div className="text-xs">
+                      <p className="font-bold text-sky-400">Análise Inteligente...</p>
+                      <p className="text-slate-500">Aguarde a IA processar a imagem.</p>
+                   </div>
                 </div>
               )}
-              <input 
-                type="file" 
-                accept="image/*" 
-                ref={fileInputRefVisual} 
-                onChange={(e) => handleImageUpload(e, 'visual')} 
-                className="hidden" 
-              />
-            </div>
-          </div>
+           </div>
+
+           <div className="pt-8 mt-auto text-slate-500 text-[10px] uppercase font-bold tracking-widest flex items-center gap-2">
+              <Info size={12} />
+              Assegure boa luminosidade para fotos digitais.
+           </div>
         </div>
 
-        {/* Details Form */}
-        <div className="grid grid-cols-1 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Título do Problema</label>
-            <input
-              type="text"
-              value={formData.title}
-              onChange={(e) => setFormData({...formData, title: e.target.value})}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              placeholder="Ex: Sobreaquecimento fase A"
-              required
-            />
-          </div>
+        {/* Right Side: Form Details */}
+        <div className="flex-1 flex flex-col bg-white overflow-hidden">
+           <div className="p-8 border-b border-slate-100 flex items-center justify-between">
+              <nav className="flex gap-4">
+                 <button 
+                  onClick={() => setActiveTab('images')}
+                  className={`text-sm font-bold pb-2 border-b-2 transition-all ${activeTab === 'images' ? 'border-sky-500 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+                 >
+                   Passo 1: Captura
+                 </button>
+                 <button 
+                  onClick={() => setActiveTab('details')}
+                  className={`text-sm font-bold pb-2 border-b-2 transition-all ${activeTab === 'details' ? 'border-sky-500 text-slate-900' : 'border-transparent text-slate-400 hover:text-slate-600'}`}
+                 >
+                   Passo 2: Diagnóstico
+                 </button>
+              </nav>
+              <button 
+                onClick={onCancel}
+                className="p-3 bg-slate-100 hover:bg-slate-200 text-slate-500 rounded-full transition-all"
+              >
+                <X size={20} />
+              </button>
+           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1">Severidade</label>
-                <div className="flex gap-2">
-                    {Object.values(Severity).map((level) => (
-                        <button
-                            key={level}
-                            type="button"
-                            onClick={() => setFormData({...formData, severity: level})}
-                            className={`flex-1 py-2 px-2 rounded text-xs font-bold border transition-all ${formData.severity === level ? severityColors[level] + ' ring-2 ring-offset-1 ring-slate-400' : 'bg-white text-slate-500 border-slate-200'}`}
-                        >
-                            {level}
-                        </button>
-                    ))}
-                </div>
-            </div>
-          </div>
+           <form onSubmit={handleSubmit} className="flex-1 p-8 overflow-y-auto space-y-8">
+              <AnimatePresence mode="wait">
+                {activeTab === 'images' ? (
+                  <motion.div 
+                    key="step1"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    className="space-y-6"
+                  >
+                    <div className="space-y-1.5">
+                      <label className="text-xs font-bold text-slate-400 uppercase ml-1">Identificação do Equipamento / Componente</label>
+                      <div className="relative group">
+                        <div className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-sky-500 transition-colors">
+                          <MapPin size={18} />
+                        </div>
+                        <input 
+                          type="text" 
+                          value={formData.location}
+                          onChange={(e) => setFormData({...formData, location: e.target.value})}
+                          placeholder="Ex: Quadro Q01 - Disjuntor Geral"
+                          className="w-full pl-12 pr-4 py-4 bg-slate-100 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold"
+                        />
+                      </div>
+                    </div>
 
-          <div>
-            <label className="block text-sm font-medium text-slate-700">Descrição Técnica</label>
-            <textarea
-              rows={3}
-              value={formData.description}
-              onChange={(e) => setFormData({...formData, description: e.target.value})}
-              className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              placeholder="Descreva o que está sendo observado..."
-            />
-          </div>
+                    <div className="bg-slate-50 p-6 rounded-[32px] border border-slate-100 italic text-slate-500 text-sm leading-relaxed">
+                      "Utilize a imagem térmica para identificar o ponto exato da anomalia. Nossa IA cuidará de sugerir os riscos após o upload."
+                    </div>
+                  </motion.div>
+                ) : (
+                  <motion.div 
+                    key="step2"
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: -20 }}
+                    className="space-y-6"
+                  >
+                    <div className="space-y-4">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-400 uppercase ml-1">Título do Laudo</label>
+                        <input 
+                          required
+                          type="text" 
+                          value={formData.title}
+                          onChange={(e) => setFormData({...formData, title: e.target.value})}
+                          placeholder="Ex: Aquecimento excessivo na conexão superior."
+                          className="w-full px-5 py-4 bg-slate-100 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-sky-500 outline-none transition-all font-bold"
+                        />
+                      </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Causa Provável</label>
-              <input
-                type="text"
-                value={formData.possibleCause}
-                onChange={(e) => setFormData({...formData, possibleCause: e.target.value})}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700">Recomendação</label>
-              <input
-                type="text"
-                value={formData.recommendation}
-                onChange={(e) => setFormData({...formData, recommendation: e.target.value})}
-                className="mt-1 block w-full rounded-md border border-slate-300 px-3 py-2 shadow-sm focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent"
-              />
-            </div>
-          </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-slate-400 uppercase ml-1">Nível de Severidade</label>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+                           {Object.values(Severity).map((level) => (
+                             <button
+                                key={level}
+                                type="button"
+                                onClick={() => setFormData({...formData, severity: level})}
+                                className={`px-3 py-3 rounded-2xl text-xs font-bold border-2 transition-all active:scale-95 ${formData.severity === level ? severityStyles[level] + ' border-current' : 'bg-white text-slate-400 border-slate-100 hover:border-slate-300'}`}
+                             >
+                               {level}
+                             </button>
+                           ))}
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                         <label className="text-xs font-bold text-slate-400 uppercase ml-1">Descrição Detalhada</label>
+                         <textarea 
+                          rows={3}
+                          value={formData.description}
+                          onChange={(e) => setFormData({...formData, description: e.target.value})}
+                          className="w-full px-5 py-4 bg-slate-100 border-2 border-transparent rounded-[24px] focus:bg-white focus:border-sky-500 outline-none transition-all font-medium resize-none text-sm"
+                          placeholder="Análise técnica do que foi observado..."
+                         />
+                      </div>
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-slate-400 uppercase ml-1">Causa Provável</label>
+                            <input 
+                              type="text" 
+                              value={formData.possibleCause}
+                              onChange={(e) => setFormData({...formData, possibleCause: e.target.value})}
+                              className="w-full px-5 py-3 bg-slate-100 border-2 border-transparent rounded-2xl focus:bg-white focus:border-sky-500 outline-none transition-all text-sm font-medium"
+                              placeholder="Ex: Conexão frouxa"
+                            />
+                         </div>
+                         <div className="space-y-1.5">
+                            <label className="text-xs font-bold text-slate-400 uppercase ml-1">Recomendação</label>
+                            <input 
+                              type="text" 
+                              value={formData.recommendation}
+                              onChange={(e) => setFormData({...formData, recommendation: e.target.value})}
+                              className="w-full px-5 py-3 bg-slate-100 border-2 border-transparent rounded-2xl focus:bg-white focus:border-sky-500 outline-none transition-all text-sm font-medium"
+                              placeholder="Ex: Reaperto conforme torque"
+                            />
+                         </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+           </form>
+
+           <div className="p-8 border-t border-slate-100 bg-slate-50 flex justify-between gap-4">
+              <button 
+                type="button" 
+                onClick={onCancel}
+                className="px-6 py-4 text-slate-400 font-bold hover:text-slate-600 transition-colors"
+              >
+                Cancelar
+              </button>
+              
+              <div className="flex gap-3">
+                {activeTab === 'details' && (
+                   <button 
+                    type="button"
+                    onClick={() => setActiveTab('images')}
+                    className="px-6 py-4 bg-white border border-slate-200 text-slate-700 rounded-2xl font-bold hover:bg-slate-100 transition-all active:scale-95"
+                   >
+                     Voltar Passo
+                   </button>
+                )}
+                
+                {activeTab === 'images' ? (
+                   <button 
+                    type="button"
+                    onClick={() => setActiveTab('details')}
+                    disabled={!thermalImg}
+                    className="px-10 py-4 bg-slate-900 text-white rounded-2xl font-bold shadow-xl shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95 disabled:opacity-50 disabled:grayscale"
+                   >
+                     Continuar Diagnóstico
+                   </button>
+                ) : (
+                  <button 
+                    onClick={handleSubmit}
+                    className="px-10 py-4 bg-sky-500 text-white rounded-2xl font-bold shadow-xl shadow-sky-500/20 hover:bg-sky-600 hover:-translate-y-0.5 transition-all active:scale-95 flex items-center gap-2"
+                  >
+                    <Save size={20} />
+                    <span>Salvar Item</span>
+                  </button>
+                )}
+              </div>
+           </div>
         </div>
-
-        <div className="flex justify-end pt-4 border-t border-slate-100">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="mr-3 px-4 py-2 rounded-md text-slate-600 hover:bg-slate-100 font-medium"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            className="px-6 py-2 bg-accent text-white rounded-md hover:bg-sky-600 font-medium flex items-center"
-          >
-            <Save size={18} className="mr-2" />
-            Salvar Ponto
-          </button>
-        </div>
-      </form>
+      </motion.div>
     </div>
   );
 };

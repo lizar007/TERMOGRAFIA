@@ -40,7 +40,8 @@ export interface InspectionItem {
 export interface Report {
   id: string;
   date: string;
-  client: Client;
+  clientId: string; // Reference for rules and queries
+  client: Client; // Snapshot for history
   technician: string; // Stored as name for historical immutability
   technicianSignature?: string | null;
   items: InspectionItem[];

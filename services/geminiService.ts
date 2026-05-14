@@ -16,7 +16,7 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
   const cleanBase64 = base64Image.replace(/^data:image\/(png|jpeg|jpg|webp);base64,/, "");
 
   // Determine API Key: Try settings first, then env var
-  const settings = getCompanySettings();
+  const settings = await getCompanySettings();
   const apiKey = settings?.geminiApiKey || process.env.API_KEY;
 
   if (!apiKey) {

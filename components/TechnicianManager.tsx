@@ -1,8 +1,10 @@
+
 import React, { useState, useEffect } from 'react';
 import { Technician } from '../types';
 import { getTechnicians, saveTechnician, deleteTechnician } from '../services/storageService';
-import { Briefcase, Plus, Trash2, User, X } from 'lucide-react';
+import { Briefcase, Plus, Trash2, User, X, Mail, Edit2, ShieldCheck } from 'lucide-react';
 import { SignatureCanvas } from './SignatureCanvas';
+import { motion, AnimatePresence } from 'motion/react';
 
 interface Props {
   onBack: () => void;
@@ -25,7 +27,7 @@ export const TechnicianManager: React.FC<Props> = ({ onBack }) => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newTech = { ...formData, id: formData.id || Date.now().toString() };
+    const newTech = { ...formData, id: formData.id || `tech-${Date.now()}` };
     await saveTechnician(newTech);
     await loadTechs();
     setShowForm(false);
@@ -33,99 +35,212 @@ export const TechnicianManager: React.FC<Props> = ({ onBack }) => {
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Remover este técnico?')) {
+    if (confirm('Remover este técnico da base da equipe?')) {
       await deleteTechnician(id);
       await loadTechs();
     }
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <h2 className="text-2xl font-bold text-slate-800">Gerenciar Técnicos</h2>
-        <button onClick={onBack} className="text-slate-500 hover:text-slate-800">Voltar</button>
+    <div className="max-w-6xl mx-auto pb-20">
+      <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+        <div>
+          <h2 className="text-3xl font-bold tracking-tight text-slate-900 mb-2">Equipe Técnica</h2>
+          <p className="text-slate-500">Gerencie os profissionais certificados que assinarão os laudos.</p>
+        </div>
+        <button 
+          onClick={() => setShowForm(true)}
+          className="flex items-center justify-center gap-2 px-6 py-3 bg-slate-900 text-white rounded-2xl font-bold shadow-xl shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95"
+        >
+          <Plus size={20} />
+          <span>Novo Técnico</span>
+        </button>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <AnimatePresence mode="popLayout">
+          {techs.map((tech) => (
+            <motion.div 
+              layout
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9 }}
+              key={tech.id}
+              className="bg-white rounded-[32px] p-8 border border-slate-200 shadow-sm hover:shadow-xl transition-all duration-300 group"
+            >
+              <div className="flex justify-between items-start mb-6">
+                <div className="relative">
+                  <div className="w-20 h-20 bg-slate-100 rounded-3xl flex items-center justify-center overflow-hidden border-4 border-white shadow-inner">
+                    {tech.signature ? (
+                      <img src={tech.signature} alt="Assinatura" className="w-full h-full object-contain p-2 hover:scale-110 transition-transform opacity-70 group-hover:opacity-100" />
+                    ) : (
+                      <User size={32} className="text-slate-300" />
+                    )}
+                  </div>
+                  <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-white p-1.5 rounded-xl border-2 border-white">
+                    <ShieldCheck size={12} />
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                   <button 
+                    onClick={() => { setFormData(tech); setShowForm(true); }}
+                    className="p-2 text-slate-400 hover:text-sky-500 transition-colors"
+                   >
+                     <Edit2 size={16} />
+                   </button>
+                   <button 
+                    onClick={() => handleDelete(tech.id)}
+                    className="p-2 text-slate-400 hover:text-red-500 transition-colors"
+                   >
+                     <Trash2 size={16} />
+                   </button>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <h3 className="text-xl font-extrabold text-slate-900 group-hover:text-sky-600 transition-colors">{tech.name}</h3>
+                  <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-1">{tech.role}</p>
+                </div>
+
+                {tech.email && (
+                  <div className="flex items-center gap-2 text-sm text-slate-500">
+                    <Mail size={14} className="text-slate-400" />
+                    <span className="truncate/80 font-medium">{tech.email}</span>
+                  </div>
+                )}
+                
+                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                  {tech.signature ? (
+                    <span className="text-[10px] font-bold text-emerald-600 uppercase tracking-tighter bg-emerald-50 px-2 py-0.5 rounded">Digitalizada</span>
+                  ) : (
+                    <span className="text-[10px] font-bold text-amber-600 uppercase tracking-tighter bg-amber-50 px-2 py-0.5 rounded">Sem Assinatura</span>
+                  )}
+                  <div className="flex -space-x-2">
+                    <div className="w-6 h-6 rounded-full border-2 border-white bg-slate-200"></div>
+                    <div className="w-6 h-6 rounded-full border-2 border-white bg-slate-300"></div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+
+        {techs.length === 0 && (
+          <div className="col-span-full py-20 flex flex-col items-center justify-center text-center">
+             <div className="w-20 h-20 bg-slate-100 rounded-3xl flex items-center justify-center mb-4 text-slate-300">
+               <Briefcase size={40} />
+             </div>
+             <h4 className="font-bold text-slate-500">Nenhum técnico cadastrado</h4>
+             <p className="text-sm text-slate-400 mt-1 max-w-xs">Adicione profissionais certificados para assinar os relatórios automaticamente.</p>
+          </div>
+        )}
       </div>
 
-      {!showForm ? (
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <div className="p-4 border-b border-slate-200 flex justify-between items-center">
-             <h3 className="font-bold text-slate-700">Equipe Técnica</h3>
-             <button 
-                onClick={() => setShowForm(true)}
-                className="bg-slate-700 text-white px-3 py-2 rounded flex items-center text-sm font-medium hover:bg-slate-600"
+      {/* Form Modal */}
+      <AnimatePresence>
+        {showForm && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+             <motion.div 
+               initial={{ opacity: 0 }}
+               animate={{ opacity: 1 }}
+               exit={{ opacity: 0 }}
+               onClick={() => setShowForm(false)}
+               className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+             />
+             <motion.div 
+               initial={{ opacity: 0, scale: 0.95, y: 20 }}
+               animate={{ opacity: 1, scale: 1, y: 0 }}
+               exit={{ opacity: 0, scale: 0.95, y: 20 }}
+               className="relative w-full max-w-xl bg-white rounded-[40px] shadow-2xl overflow-hidden"
              >
-                <Plus size={16} className="mr-2"/> Novo Técnico
-             </button>
-          </div>
-          
-          {techs.length === 0 ? (
-            <div className="p-8 text-center text-slate-400">Nenhum técnico cadastrado.</div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-               {techs.map(tech => (
-                   <div key={tech.id} className="p-4 flex justify-between items-center hover:bg-slate-50">
-                       <div className="flex items-center gap-3">
-                           <div className="h-10 w-10 bg-slate-200 rounded-full flex items-center justify-center text-slate-500 overflow-hidden">
-                               {tech.signature ? (
-                                   <img src={tech.signature} alt="Sig" className="h-full w-full object-cover opacity-50" />
-                               ) : (
-                                   <User size={20} />
-                               )}
-                           </div>
-                           <div>
-                               <p className="font-bold text-slate-800">{tech.name}</p>
-                               <p className="text-sm text-slate-500">{tech.role}</p>
-                           </div>
-                       </div>
-                       <button 
-                         onClick={() => handleDelete(tech.id)}
-                         className="text-slate-300 hover:text-red-500 p-2"
-                       >
-                           <Trash2 size={18} />
-                       </button>
+                <div className="p-8 border-b border-slate-100 flex justify-between items-center bg-slate-50">
+                   <div>
+                     <h3 className="text-2xl font-bold text-slate-900">{formData.id ? 'Editar Profissional' : 'Novo Técnico'}</h3>
+                     <p className="text-sm text-slate-500">Cadastro de equipe certificada</p>
                    </div>
-               ))}
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="bg-white rounded-lg shadow p-6 max-w-lg mx-auto">
-            <div className="flex justify-between items-center mb-6">
-                <h3 className="text-lg font-bold">Novo Técnico</h3>
-                <button onClick={() => setShowForm(false)}><X className="text-slate-400"/></button>
-            </div>
-            <form onSubmit={handleSave} className="space-y-4">
-                <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Nome Completo</label>
-                    <div className="relative">
-                        <User size={16} className="absolute left-3 top-3 text-slate-400" />
-                        <input required type="text" className="w-full border p-2 pl-9 rounded focus:border-slate-800 outline-none" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} placeholder="Nome do Técnico" />
-                    </div>
-                </div>
-                <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Cargo / Função</label>
-                    <div className="relative">
-                        <Briefcase size={16} className="absolute left-3 top-3 text-slate-400" />
-                        <input required type="text" className="w-full border p-2 pl-9 rounded focus:border-slate-800 outline-none" value={formData.role} onChange={e => setFormData({...formData, role: e.target.value})} placeholder="Ex: Termografista Nível 1" />
-                    </div>
-                </div>
-                <div>
-                    <label className="block text-xs font-bold text-slate-500 uppercase mb-1">Email (Opcional)</label>
-                    <input type="email" className="w-full border p-2 rounded focus:border-slate-800 outline-none" value={formData.email} onChange={e => setFormData({...formData, email: e.target.value})} placeholder="email@empresa.com" />
-                </div>
-                
-                <div className="mt-4">
-                     <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Assinatura Padrão</label>
-                     <SignatureCanvas onChange={(sig) => setFormData({...formData, signature: sig})} />
+                   <button 
+                    onClick={() => setShowForm(false)}
+                    className="p-3 bg-white hover:bg-slate-100 text-slate-400 hover:text-slate-900 rounded-full transition-all shadow-sm"
+                   >
+                     <X size={20} />
+                   </button>
                 </div>
 
-                <div className="pt-6 flex justify-end gap-3 border-t border-slate-100">
-                    <button type="button" onClick={() => setShowForm(false)} className="px-4 py-2 text-slate-500 hover:text-slate-700">Cancelar</button>
-                    <button type="submit" className="px-6 py-2 bg-slate-800 text-white rounded font-medium hover:bg-slate-700 shadow-lg">Salvar Técnico</button>
-                </div>
-            </form>
-        </div>
-      )}
+                <form onSubmit={handleSave} className="p-8 space-y-6 max-h-[80vh] overflow-y-auto">
+                   <div className="space-y-6">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="md:col-span-2 space-y-1.5">
+                          <label className="text-xs font-bold text-slate-400 uppercase ml-1">Nome Completo</label>
+                          <input 
+                            required 
+                            type="text" 
+                            value={formData.name}
+                            onChange={e => setFormData({...formData, name: e.target.value})}
+                            className="w-full px-5 py-3 bg-slate-100 border-2 border-transparent rounded-2xl focus:bg-white focus:border-sky-500 outline-none transition-all font-medium"
+                            placeholder="Ex: João Silva Mendes"
+                          />
+                        </div>
+                        
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-slate-400 uppercase ml-1">Cargo / Certificação</label>
+                          <input 
+                            required 
+                            type="text" 
+                            value={formData.role}
+                            onChange={e => setFormData({...formData, role: e.target.value})}
+                            className="w-full px-5 py-3 bg-slate-100 border-2 border-transparent rounded-2xl focus:bg-white focus:border-sky-500 outline-none transition-all font-medium"
+                            placeholder="Ex: Termografista Nível 2"
+                          />
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <label className="text-xs font-bold text-slate-400 uppercase ml-1">E-mail de Contato</label>
+                          <input 
+                            type="email" 
+                            value={formData.email}
+                            onChange={e => setFormData({...formData, email: e.target.value})}
+                            className="w-full px-5 py-3 bg-slate-100 border-2 border-transparent rounded-2xl focus:bg-white focus:border-sky-500 outline-none transition-all font-medium"
+                            placeholder="joao@arletrica.com.br"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-3">
+                         <label className="text-xs font-bold text-slate-400 uppercase ml-1">Assinatura Digitalizada</label>
+                         <div className="bg-slate-50 border-2 border-dashed border-slate-200 rounded-3xl p-2 relative">
+                            <SignatureCanvas onChange={(sig) => setFormData({...formData, signature: sig})} />
+                            {formData.signature && (
+                              <div className="absolute top-4 right-4 flex items-center gap-2 bg-emerald-500 text-white px-3 py-1 rounded-full text-[10px] font-bold shadow-lg">
+                                <ShieldCheck size={12} />
+                                CAPTURADO
+                              </div>
+                            )}
+                         </div>
+                         <p className="text-[10px] text-slate-400 text-center uppercase tracking-widest">Utilize o mouse ou tela touch para assinar acima</p>
+                      </div>
+                   </div>
+
+                   <div className="flex justify-end gap-3 pt-6 border-t border-slate-100">
+                      <button 
+                        type="button" 
+                        onClick={() => setShowForm(false)}
+                        className="px-6 py-3 font-bold text-slate-500 hover:text-slate-800 transition-colors"
+                      >
+                        Cancelar
+                      </button>
+                      <button 
+                        type="submit"
+                        className="px-10 py-3 bg-slate-900 text-white rounded-2xl font-bold shadow-xl shadow-slate-900/10 hover:bg-slate-800 transition-all active:scale-95"
+                      >
+                        Finalizar Cadastro
+                      </button>
+                   </div>
+                </form>
+             </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

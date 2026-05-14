@@ -30,6 +30,8 @@ interface FirestoreErrorInfo {
 }
 
 function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
+  const isPermissionError = error instanceof Error && error.message.toLowerCase().includes('permission');
+  
   const errInfo: FirestoreErrorInfo = {
     error: error instanceof Error ? error.message : String(error),
     authInfo: {
@@ -46,7 +48,16 @@ function handleFirestoreError(error: unknown, operationType: OperationType, path
     operationType,
     path
   }
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  
+  // Omit logs for permission errors if not logged in (background checks)
+  if (!isPermissionError || auth.currentUser) {
+    if (isPermissionError) {
+        console.warn(`Firestore Permission Denied: ${operationType} on ${path}`);
+    } else {
+        console.error('Firestore Error: ', JSON.stringify(errInfo));
+    }
+  }
+  
   throw new Error(JSON.stringify(errInfo));
 }
 
@@ -184,11 +195,13 @@ export const saveCompanySettings = async (settings: CompanySettings): Promise<vo
 export const getUsers = async (): Promise<User[]> => {
     const path = 'users';
     try {
+        if (!auth.currentUser) return [];
         const q = query(collection(db, path));
         const snapshot = await getDocs(q);
         return snapshot.docs.map(doc => ({ ...doc.data() as User, id: doc.id }));
     } catch (e) {
-        handleFirestoreError(e, OperationType.LIST, path);
+        // If it's a permission error, it's likely a non-admin trying to load the view
+        console.warn("Permission denied listing users. User might not be an admin.");
         return [];
     }
 };
@@ -208,7 +221,8 @@ export const getUserById = async (id: string): Promise<User | undefined> => {
 export const saveUser = async (user: User): Promise<void> => {
     const path = `users/${user.id}`;
     try {
-        const userToSave = { ...user };
+        console.log('Salvando usuário no Firestore:', JSON.stringify({ ...user, password: '***' }));
+        const userToSave = { ...user } as any;
         delete userToSave.password; // Never store passwords in Firestore
         await setDoc(doc(db, 'users', user.id), userToSave);
     } catch (e) {

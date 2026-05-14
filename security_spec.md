@@ -1,27 +1,30 @@
-# Security Specification for ARL ELETRICA
+# Security Specification - ThermoReport Firebase
 
-## Data Invariants
-1. A report must have a valid client and technician.
-2. Only Admins can modify settings and delete reports/clients/technicians.
-3. Operators can create reports, clients, and technicians but can only edit/delete their own if we track authorship (though current app design is more collaborative). For now, we will allow Operators to manage most data but restrict destructive actions and settings to Admins.
-4. Users can only be managed by Admins.
+## 1. Data Invariants
+- A `Report` must always specify a `clientId` that exists in the `clients` collection.
+- A `User` can only manage their own profile unless they are an `ADMIN`.
+- `Settings` (global) can only be modified by an `ADMIN`.
+- Every technician signature must be a base64 string.
+- All IDs must follow a standard alphanumeric pattern with hyphens/underscores.
 
-## The Dirty Dozen Payloads (Rejection Tests)
-1. **Shadow Update (Admin Field)**: An operator trying to set `isAdmin: true` on their profile.
-2. **Identity Spoofing**: Attempting to create a report with a `technicianId` that doesn't belong to the auth user.
-3. **Invalid Data Type**: Sending a report date as a number instead of a string.
-4. **Large Payload**: Sending a 2MB base64 image (exceeding standard limits if we were to enforce them, but here we just check for size constraints).
-5. **Orphaned Report**: Creating a report for a non-existent client ID.
-6. **Malicious ID**: Creating a document with ID `../../etc/passwd`.
-7. **Cross-User Data Access**: A user reading settings without authorization (if settings were restricted).
-8. **Setting Tampering**: An operator changing the company logo or API keys.
-9. **Role Escalation**: Attempting to update `role` from OPERATOR to ADMIN.
-10. **Duplicate Username**: Creating a user with a username that already exists (handled in app logic, but rules can block if we use username as ID).
-11. **Report Modification After Closure**: (Unlikely in current app but good to consider).
-12. **Insecure List Query**: Attempting to fetch all users as an operator.
+## 2. Invariant Relationships
+- `Reports` belong to the system, but access can be restricted by role.
+- `role` transitions: Only `ADMIN` can change a user's role.
 
-## Test Runner (Example Logic)
-We will verify:
-- `get(/databases/$(database)/documents/settings/global)` is restricted to signed-in users.
-- `write` to `/settings/global` is restricted to `isAdmin()`.
-- `delete` on `/reports/{id}` is restricted to `isAdmin()`.
+## 3. The "Dirty Dozen" Payloads (Red Team Tests)
+
+1. **Self-Promotion Attack**: Operator tries to update their own `role` to `ADMIN`.
+2. **Shadow Field Injection**: Creating a client with an extra `isFake: true` field.
+3. **Identity Spoofing**: Creating a report with `technician: "Real Admin"` while logged in as someone else.
+4. **Denial of Wallet**: Sending a 1MB string as a `clientId` in a report document ID.
+5. **Orphaned Report**: Creating a report with a `clientId` that does not exist.
+6. **Cross-Tenant Leak**: Attempting to list users while unauthenticated.
+7. **PII Scraping**: Attempting to `get` another user's email if stored in a PII field (though currently in User object).
+8. **Setting Hijack**: Unauthenticated user trying to change the company logo in `settings/global`.
+9. **Timestamp Fraud**: Creating a report with a `date` in the future (logical check) or bypass `request.time`.
+10. **ID Poisoning**: Using `../../junk` as an ID for a new user.
+11. **Resource Exhaustion**: Creating 10,000 clients in a loop (mitigated by rules but often requires rate limits - rules help by enforcing byte size).
+12. **Immutable Violation**: Trying to change the `id` of a report after it was created.
+
+## 4. Test Runner Plan
+We will use a hardened `firestore.rules` and verify against these scenarios.
