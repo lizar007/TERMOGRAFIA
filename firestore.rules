@@ -57,13 +57,15 @@ service cloud.firestore {
     }
 
     function isValidReport(data) {
-      return data.keys().hasAll(['id', 'date', 'clientId', 'technician', 'items']) &&
+      return data.keys().hasAll(['id', 'date', 'clientId', 'client', 'technician', 'items', 'summary']) &&
              data.keys().size() <= 15 &&
-             data.id is string &&
+             data.id is string && data.id.size() <= 64 &&
              data.date is string &&
              data.clientId is string &&
+             data.client is map &&
              data.technician is string &&
-             data.items is list && data.items.size() <= 100;
+             data.items is list && data.items.size() <= 100 &&
+             data.summary is string;
     }
 
     // --- Collection Rules ---

@@ -57,6 +57,7 @@ export const NewReportFlow: React.FC<Props> = ({ onBack, onComplete }) => {
     const report: Report = {
       id: `L-${Date.now().toString().slice(-6)}`,
       date: new Date().toISOString(),
+      clientId: selectedClient.id,
       client: selectedClient,
       technician: selectedTech.name,
       technicianSignature: selectedTech.signature,

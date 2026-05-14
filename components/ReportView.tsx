@@ -38,36 +38,46 @@ export const ReportView: React.FC<Props> = ({ report, companySettings, onBack })
     setIsGeneratingPdf(true);
     const element = document.getElementById('report-content');
     
-    // Save original styles to revert later
-    // We enforce 210mm width explicitly on the element during PDF generation
-    // so that it looks exactly like A4 regardless of screen size.
-    const originalWidth = element?.style.width;
-    const originalMaxWidth = element?.style.maxWidth;
-    
-    if (element) {
-        element.style.width = '210mm';
-        element.style.maxWidth = '210mm';
-        element.style.margin = '0 auto';
+    if (!element) {
+        setIsGeneratingPdf(false);
+        return;
     }
 
+    // Save original styles
+    const originalWidth = element.style.width;
+    const originalMaxWidth = element.style.maxWidth;
+    const originalPadding = element.style.padding;
+    const originalBoxShadow = element.style.boxShadow;
+    const originalMarginTop = element.style.marginTop;
+    
+    // Preparation for high-quality capture
+    element.style.width = '794px'; // Exactly 210mm at 96 DPI
+    element.style.maxWidth = '794px';
+    element.style.padding = '40px'; 
+    element.style.boxShadow = 'none';
+    element.style.marginTop = '0';
+    element.style.backgroundColor = 'white';
+
     const opt = {
-        margin: [5, 5, 5, 5], 
+        margin: [0, 0, 0, 0], // Margins handled by HTML padding
         filename: `Relatorio_${report.client.name.replace(/[^a-zA-Z0-9]/g, '_')}_${report.date.split('T')[0]}.pdf`,
-        image: { type: 'jpeg', quality: 0.98 },
+        image: { type: 'jpeg', quality: 1.0 },
         html2canvas: { 
             scale: 2, 
             useCORS: true, 
             logging: false,
-            // A4 width in pixels at 96dpi is approx 794px.
-            // Setting this ensures the canvas renders at the correct logical size.
-            windowWidth: 794 
+            width: 794,
+            height: element.scrollHeight,
+            scrollY: 0,
+            scrollX: 0,
+            x: 0,
+            y: 0
         },
-        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait', compress: true },
         pagebreak: { 
             mode: ['avoid-all', 'css', 'legacy'],
             before: '.page-break',
-            // Added 'footer' to avoid list to try keep it with content
-            avoid: ['.break-inside-avoid', '.recharts-wrapper', 'img', '.item-card', 'footer']
+            avoid: ['.break-inside-avoid', '.recharts-wrapper', 'img', '.item-card', 'footer', 'header', 'section']
         }
     };
 
@@ -76,12 +86,14 @@ export const ReportView: React.FC<Props> = ({ report, companySettings, onBack })
         await window.html2pdf().set(opt).from(element).save();
     } catch (e) {
         console.error("PDF Generation Error", e);
-        alert("Erro ao gerar PDF. Tente usar a opção Imprimir > Salvar como PDF.");
+        alert("Erro ao gerar PDF. Sugestão: Use 'Imprimir' e escolha 'Salvar como PDF' para melhor compatibilidade.");
     } finally {
-        if (element) {
-            element.style.width = originalWidth || '';
-            element.style.maxWidth = originalMaxWidth || '';
-        }
+        // Restore original styles
+        element.style.width = originalWidth;
+        element.style.maxWidth = originalMaxWidth;
+        element.style.padding = originalPadding;
+        element.style.boxShadow = originalBoxShadow;
+        element.style.marginTop = originalMarginTop;
         setIsGeneratingPdf(false);
     }
   };
@@ -137,29 +149,25 @@ export const ReportView: React.FC<Props> = ({ report, companySettings, onBack })
       </div>
 
       {/* Printable Content - A4 Specification */}
-      {/* 
-         We set max-w-[210mm] here for visual preview on desktop.
-         When generating PDF via JS, we force width=210mm in handleDownloadPDF
-      */}
-      <div id="report-content" className="mx-auto bg-white shadow-2xl mt-24 min-h-[297mm] p-[10mm] md:p-[15mm] print:m-0 print:shadow-none print:mt-0 print:w-full print:max-w-none box-border max-w-[210mm]">
+      <div id="report-content" className="mx-auto bg-white shadow-2xl mt-24 min-h-[297mm] p-[12mm] print:m-0 print:shadow-none print:mt-0 print:w-full print:max-w-none box-border max-w-[210mm]">
         
         {/* Header - Dynamic Company Info */}
-        <header className="border-b-4 border-slate-900 pb-6 mb-8 flex flex-col md:flex-row justify-between items-start gap-8 break-inside-avoid">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-start gap-4 mb-2">
+        <header className="border-b-4 border-slate-900 pb-6 mb-8 flex justify-between items-start gap-4 break-inside-avoid">
+          <div className="flex-1">
+            <div className="flex items-start gap-4">
                  {companySettings?.logo ? (
                      <img src={companySettings.logo} alt="Logo" className="h-16 w-auto object-contain flex-shrink-0" />
                  ) : (
                      <img src="https://orderservice.srv.br/logo.png" alt="Logo" className="h-16 w-auto object-contain flex-shrink-0" />
                  )}
-                 <div className="min-w-0">
-                    <h1 className="text-xl font-bold text-slate-800 uppercase tracking-tight break-words leading-tight">
+                 <div className="flex-1">
+                    <h1 className="text-xl font-bold text-slate-800 uppercase tracking-tight leading-tight">
                         {companySettings?.name || "ARL ELETRICA Solução"}
                     </h1>
                     {companySettings && (
-                        <div className="text-[10px] text-slate-500 mt-1 space-y-0.5">
-                            {companySettings.address && <p className="break-words">{companySettings.address}</p>}
-                            <div className="flex flex-wrap gap-x-3 gap-y-1">
+                        <div className="text-[10px] text-slate-500 mt-1 space-y-0.5 max-w-[300px]">
+                            {companySettings.address && <p className="leading-tight">{companySettings.address}</p>}
+                            <div className="flex flex-wrap gap-x-3 gap-y-0.5">
                                 {companySettings.phone && <span className="flex items-center"><Phone size={8} className="mr-1 flex-shrink-0"/>{companySettings.phone}</span>}
                                 {companySettings.email && <span className="flex items-center"><Mail size={8} className="mr-1 flex-shrink-0"/>{companySettings.email}</span>}
                                 {companySettings.website && <span className="flex items-center"><Globe size={8} className="mr-1 flex-shrink-0"/>{companySettings.website}</span>}
@@ -169,44 +177,44 @@ export const ReportView: React.FC<Props> = ({ report, companySettings, onBack })
                  </div>
             </div>
           </div>
-          <div className="text-right flex-shrink-0 mt-4 md:mt-0">
-             <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight uppercase mb-1">Relatório Termográfico</h2>
-            <div className="bg-slate-100 p-2 rounded border border-slate-200 inline-block text-right min-w-[120px]">
-                <p className="text-[10px] text-slate-500 font-bold uppercase">ID do Relatório</p>
-                <p className="text-sm font-mono text-slate-900 font-bold">{report.id}</p>
+          <div className="text-right flex-shrink-0">
+             <h2 className="text-xl font-extrabold text-slate-900 tracking-tighter uppercase mb-1 whitespace-nowrap">Relatório Termográfico</h2>
+            <div className="bg-slate-100 p-2 rounded border border-slate-200 inline-block text-right min-w-[100px]">
+                <p className="text-[9px] text-slate-500 font-bold uppercase">ID do Relatório</p>
+                <p className="text-xs font-mono text-slate-900 font-bold leading-none">{report.id}</p>
             </div>
-            <p className="text-sm text-slate-500 mt-2 font-medium">Data: {new Date(report.date).toLocaleDateString('pt-BR')}</p>
+            <p className="text-xs text-slate-500 mt-2 font-medium">Data: {new Date(report.date).toLocaleDateString('pt-BR')}</p>
           </div>
         </header>
 
         {/* Client Info */}
         <section className="bg-slate-50 p-6 rounded-lg mb-8 border border-slate-100 print:border border-slate-200 print:bg-transparent break-inside-avoid">
-          <h2 className="text-sm font-bold text-slate-400 mb-4 uppercase tracking-widest border-b border-slate-200 pb-1">Dados do Cliente</h2>
-          <div className="grid grid-cols-2 gap-y-4 gap-x-8">
-            <div className="col-span-2 md:col-span-1">
-                <p className="text-xs text-slate-500 uppercase">Cliente</p>
-                <p className="font-bold text-lg text-slate-800 break-words">{report.client.name}</p>
+          <h2 className="text-xs font-bold text-slate-400 mb-4 uppercase tracking-widest border-b border-slate-200 pb-1">Dados do Cliente</h2>
+          <div className="grid grid-cols-2 gap-y-4 gap-x-6">
+            <div className="col-span-1">
+                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Cliente</p>
+                <p className="font-bold text-base text-slate-800 leading-tight">{report.client.name}</p>
             </div>
-            <div>
-                <p className="text-xs text-slate-500 uppercase">Contato</p>
+            <div className="col-span-1">
+                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Contato</p>
                 <p className="font-semibold text-slate-800">{report.client.contactPerson}</p>
             </div>
-             <div>
-                <p className="text-xs text-slate-500 uppercase">Email</p>
-                <p className="font-medium text-slate-700 break-all">{report.client.email}</p>
+            <div className="col-span-1">
+                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Email</p>
+                <p className="font-medium text-slate-700 break-all text-xs">{report.client.email}</p>
             </div>
-             <div>
-                <p className="text-xs text-slate-500 uppercase">Telefone</p>
+             <div className="col-span-1">
+                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Telefone</p>
                 <div className="flex items-center text-slate-700">
-                    <Phone size={14} className="mr-1 text-slate-400"/>
-                    <p className="font-medium">{report.client.phone}</p>
+                    <Phone size={12} className="mr-1 text-slate-400"/>
+                    <p className="font-medium text-sm">{report.client.phone}</p>
                 </div>
             </div>
             <div className="col-span-2">
-                <p className="text-xs text-slate-500 uppercase">Endereço</p>
-                <div className="flex items-center text-slate-700">
-                    <MapPin size={16} className="mr-1 text-slate-400 flex-shrink-0"/>
-                    <p>{report.client.address}</p>
+                <p className="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Endereço</p>
+                <div className="flex items-center text-slate-700 mt-0.5">
+                    <MapPin size={14} className="mr-1 text-slate-400 flex-shrink-0"/>
+                    <p className="text-sm">{report.client.address}</p>
                 </div>
             </div>
           </div>
