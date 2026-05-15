@@ -165,16 +165,20 @@ export const generateReportSummary = async (items: InspectionItem[]): Promise<st
     // Fallback Client-side
     const ai = new GoogleGenAI({ apiKey });
     try {
-      const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
-      const prompt = `Com base nestes pontos de inspeção termográfica, escreva um resumo técnico profissional para o laudo final. 
-      O resumo deve ser formal, destacar os principais riscos encontrados e dar uma conclusão geral sobre a confiabilidade do sistema inspecionado.
-      Responda em português brasileiro.
-      
-      PONTOS DE INSPEÇÃO:
-      ${itemsDescription}`;
-
-      const result = await model.generateContent(prompt);
-      return result.response.text();
+      const response = await ai.models.generateContent({
+        model: "gemini-3-flash-preview",
+        contents: [
+          {
+            text: `Com base nestes pontos de inspeção termográfica, escreva um resumo técnico profissional para o laudo final. 
+            O resumo deve ser formal, destacar os principais riscos encontrados e dar uma conclusão geral sobre a confiabilidade do sistema inspecionado.
+            Responda em português brasileiro.
+            
+            PONTOS DE INSPEÇÃO:
+            ${itemsDescription}`
+          }
+        ]
+      });
+      return response.text || "Sem conteúdo gerado.";
     } catch (e: any) {
       throw new Error("Falha ao gerar resumo via AI: " + e.message);
     }
