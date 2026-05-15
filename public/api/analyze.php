@@ -22,7 +22,7 @@ if (!$input || !isset($input['image'])) {
     exit;
 }
 
-$apiKey = $input['apiKey'] ?? ''; 
+$apiKey = trim($input['apiKey'] ?? ''); 
 if (!$apiKey) {
     http_response_code(400);
     echo json_encode(['error' => 'Chave de API (apiKey) não fornecida.']);
@@ -34,7 +34,7 @@ if (preg_match('/^data:image\/(\w+);base64,/', $imageContent, $type)) {
     $imageContent = substr($imageContent, strpos($imageContent, ',') + 1);
 }
 
-// Formato exato exigido pela API REST do Gemini
+// Formato exato exigido pela API REST do Gemini (v1beta)
 $payload = [
     "contents" => [
         [
@@ -54,7 +54,7 @@ $payload = [
     ]
 ];
 
-$url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . $apiKey;
+$url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=" . $apiKey;
 
 $ch = curl_init($url);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
