@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { AppView, Report, Client, Technician, InspectionItem, Severity } from '../types';
 import { getClients, getTechnicians, saveReport } from '../services/storageService';
+import { generateReportSummary } from '../services/geminiService';
 import { 
   Users, 
   Briefcase, 
@@ -15,7 +16,8 @@ import {
   AlertCircle,
   Save,
   Clock,
-  Loader2
+  Loader2,
+  Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { InspectionItemForm } from './InspectionItemForm';
@@ -39,6 +41,20 @@ export const NewReportFlow: React.FC<Props> = ({ onBack, onComplete }) => {
   const [items, setItems] = useState<InspectionItem[]>([]);
   const [summary, setSummary] = useState('');
   const [showItemForm, setShowItemForm] = useState(false);
+  const [isGeneratingSummary, setIsGeneratingSummary] = useState(false);
+
+  const handleGenerateSummary = async () => {
+    if (items.length === 0) return;
+    setIsGeneratingSummary(true);
+    try {
+      const generatedSummary = await generateReportSummary(items);
+      setSummary(generatedSummary);
+    } catch (e: any) {
+      alert("Falha ao gerar resumo: " + e.message);
+    } finally {
+      setIsGeneratingSummary(false);
+    }
+  };
 
   useEffect(() => {
     const loadData = async () => {
@@ -311,7 +327,17 @@ export const NewReportFlow: React.FC<Props> = ({ onBack, onComplete }) => {
                    <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
                       <div className="space-y-6">
                          <div className="space-y-4">
-                            <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Resumo do Laudo Técnico</label>
+                            <div className="flex items-center justify-between">
+                              <label className="text-xs font-bold text-slate-400 uppercase tracking-widest">Resumo do Laudo Técnico</label>
+                              <button 
+                                onClick={handleGenerateSummary}
+                                disabled={isGeneratingSummary || items.length === 0}
+                                className="flex items-center gap-2 px-3 py-1.5 bg-sky-500/10 text-sky-600 rounded-lg text-[10px] font-bold uppercase tracking-widest border border-sky-500/20 hover:bg-sky-500 hover:text-white transition-all disabled:opacity-50"
+                              >
+                                {isGeneratingSummary ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}
+                                Gerar com IA
+                              </button>
+                            </div>
                             <textarea 
                               rows={8}
                               value={summary}

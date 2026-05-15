@@ -113,6 +113,74 @@ export const analyzeThermalImage = async (base64Image: string): Promise<Analysis
   throw new Error("Falha crítica na comunicação com a IA");
 };
 
+export const generateReportSummary = async (items: InspectionItem[]): Promise<string> => {
+  if (items.length === 0) return "";
+  
+  const settings = await getCompanySettings();
+  const apiKey = settings?.geminiApiKey || process.env.API_KEY;
+
+  if (!apiKey) {
+      throw new Error("Chave de API do Gemini não configurada.");
+  }
+
+  const isHostinger = window.location.hostname !== 'localhost' && !window.location.hostname.includes('run.app');
+  const apiEndpoint = isHostinger ? '/api/analyze.php' : '/api/summarize';
+
+  // Extract relevant info from items for the prompt
+  const itemsDescription = items.map((item, idx) => 
+    `Ponto ${idx + 1}: ${item.title}. Local: ${item.location}. Gravidade: ${item.severity}. Descrição: ${item.description}`
+  ).join('\n\n');
+
+  try {
+    const response = await fetch(apiEndpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ 
+        items: itemsDescription, 
+        apiKey,
+        type: 'summary' // To help the backend or PHP identify this is a summary request
+      })
+    });
+    
+    if (response.ok) {
+      const data = await response.json();
+      
+      // Resposta do REST API (PHP)
+      if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
+        return data.candidates[0].content.parts[0].text;
+      }
+      
+      // Resposta do nosso servidor Express
+      if (data.summary) {
+        return data.summary;
+      }
+
+      if (data.error) {
+        throw new Error(typeof data.error === 'string' ? data.error : JSON.stringify(data.error));
+      }
+    }
+    throw new Error(`Erro na API (${response.status})`);
+  } catch (error: any) {
+    console.error("Erro ao gerar resumo:", error);
+    // Fallback Client-side
+    const ai = new GoogleGenAI({ apiKey });
+    try {
+      const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
+      const prompt = `Com base nestes pontos de inspeção termográfica, escreva um resumo técnico profissional para o laudo final. 
+      O resumo deve ser formal, destacar os principais riscos encontrados e dar uma conclusão geral sobre a confiabilidade do sistema inspecionado.
+      Responda em português brasileiro.
+      
+      PONTOS DE INSPEÇÃO:
+      ${itemsDescription}`;
+
+      const result = await model.generateContent(prompt);
+      return result.response.text();
+    } catch (e: any) {
+      throw new Error("Falha ao gerar resumo via AI: " + e.message);
+    }
+  }
+};
+
 const formatResult = (result: any): AnalysisResult => {
     let mappedSeverity = Severity.LOW;
     switch(result.severity) {

@@ -16,43 +16,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 $inputJSON = file_get_contents('php://input');
 $input = json_decode($inputJSON, TRUE);
 
-if (!$input || !isset($input['image'])) {
-    http_response_code(400);
-    echo json_encode(['error' => 'Nenhuma imagem enviada no corpo da requisição.']);
-    exit;
-}
-
+$type = $input['type'] ?? 'analyze';
 $apiKey = trim($input['apiKey'] ?? ''); 
+
 if (!$apiKey) {
     http_response_code(400);
     echo json_encode(['error' => 'Chave de API (apiKey) não fornecida.']);
     exit;
 }
 
-$imageContent = $input['image'];
-if (preg_match('/^data:image\/(\w+);base64,/', $imageContent, $type)) {
-    $imageContent = substr($imageContent, strpos($imageContent, ',') + 1);
-}
+if ($type === 'summary') {
+    $items = $input['items'] ?? '';
+    if (!$items) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Nenhum item fornecido para sumarizar.']);
+        exit;
+    }
 
-// Formato exato exigido pela API REST do Gemini (v1beta)
-$payload = [
-    "contents" => [
-        [
-            "parts" => [
-                ["text" => "Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. Identifique anomalias térmicas. Extraia título técnico, descrição técnica NBR 15424, causa provável, recomendação e severidade (Baixa, Média, Alta, Crítica). Estime Temperatura Máxima, Temperatura de Referência e Emissividade. Responda APENAS JSON."],
-                [
-                    "inline_data" => [
-                        "mime_type" => "image/jpeg",
-                        "data" => $imageContent
-                    ]
+    $payload = [
+        "contents" => [
+            [
+                "parts" => [
+                    ["text" => "Com base nestes pontos de inspeção termográfica, escreva um resumo técnico profissional para o laudo final. O resumo deve ser formal, destacar os principais riscos encontrados e dar uma conclusão geral sobre a confiabilidade do sistema inspecionado. Responda em português brasileiro e seja conciso porém completo. PONTOS DE INSPEÇÃO: " . $items]
                 ]
             ]
         ]
-    ],
-    "generationConfig" => [
-        "response_mime_type" => "application/json"
-    ]
-];
+    ];
+} else {
+    if (!isset($input['image'])) {
+        http_response_code(400);
+        echo json_encode(['error' => 'Nenhuma imagem enviada no corpo da requisição.']);
+        exit;
+    }
+
+    $imageContent = $input['image'];
+    if (preg_match('/^data:image\/(\w+);base64,/', $imageContent, $imgType)) {
+        $imageContent = substr($imageContent, strpos($imageContent, ',') + 1);
+    }
+
+    // Formato exato exigido pela API REST do Gemini (v1beta)
+    $payload = [
+        "contents" => [
+            [
+                "parts" => [
+                    ["text" => "Analise esta imagem térmica industrial baseando-se nas normas Brasileiras ABNT NBR 16818, 15572 e 15763. Identifique anomalias térmicas. Extraia título técnico, descrição técnica NBR 15424, causa provável, recomendação e severidade (Baixa, Média, Alta, Crítica). Estime Temperatura Máxima, Temperatura de Referência e Emissividade. Responda APENAS JSON."],
+                    [
+                        "inline_data" => [
+                            "mime_type" => "image/jpeg",
+                            "data" => $imageContent
+                        ]
+                    ]
+                ]
+            ]
+        ],
+        "generationConfig" => [
+            "response_mime_type" => "application/json"
+        ]
+    ];
+}
 
 $url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash-latest:generateContent?key=" . $apiKey;
 

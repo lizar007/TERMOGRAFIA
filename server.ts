@@ -80,6 +80,34 @@ async function startServer() {
     }
   });
 
+  app.post("/api/summarize", async (req, res) => {
+    try {
+      const { items, apiKey } = req.body;
+      
+      const effectiveApiKey = apiKey || process.env.GEMINI_API_KEY;
+      if (!effectiveApiKey) {
+        return res.status(400).json({ error: "Chave de API não configurada" });
+      }
+
+      const ai = new GoogleGenAI({ apiKey: effectiveApiKey });
+      const model = ai.getGenerativeModel({ model: "gemini-1.5-flash" });
+
+      const prompt = `Com base nestes pontos de inspeção termográfica, escreva um resumo técnico profissional para o laudo final. 
+      O resumo deve ser formal, destacar os principais riscos encontrados e dar uma conclusão geral sobre a confiabilidade do sistema inspecionado.
+      Responda em português brasileiro e seja conciso porém completo.
+      
+      PONTOS DE INSPEÇÃO:
+      ${items}`;
+
+      const result = await model.generateContent(prompt);
+      res.json({ summary: result.response.text() });
+
+    } catch (error: any) {
+      console.error("Erro na sumarização:", error);
+      res.status(500).json({ error: error.message || "Erro ao gerar resumo" });
+    }
+  });
+
   // Vite middleware for development
   if (process.env.NODE_ENV !== "production") {
     const vite = await createViteServer({
