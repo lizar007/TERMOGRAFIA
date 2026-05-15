@@ -1,7 +1,7 @@
 <?php
 /**
  * PROXY PHP PARA GEMINI AI - ARL ELÉTRICA
- * Coloque este arquivo em /api/analyze.php no seu Hostinger
+ * Versão Corrigida para REST API v1beta
  */
 
 header('Content-Type: application/json');
@@ -13,29 +13,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     exit(0);
 }
 
-// Recebe os dados do frontend
 $inputJSON = file_get_contents('php://input');
 $input = json_decode($inputJSON, TRUE);
 
 if (!$input || !isset($input['image'])) {
-    echo json_encode(['error' => 'Nenhuma imagem fornecida']);
+    http_response_code(400);
+    echo json_encode(['error' => 'Nenhuma imagem enviada no corpo da requisição.']);
     exit;
 }
 
-// A chave pode ser enviada pelo header ou definida aqui no PHP por segurança
 $apiKey = $input['apiKey'] ?? ''; 
-
 if (!$apiKey) {
-    echo json_encode(['error' => 'API Key ausente']);
+    http_response_code(400);
+    echo json_encode(['error' => 'Chave de API (apiKey) não fornecida.']);
     exit;
 }
 
-$imageContent = $input['image']; // Base64
-// Remove o prefixo data:image/...;base64, se existir
+$imageContent = $input['image'];
 if (preg_match('/^data:image\/(\w+);base64,/', $imageContent, $type)) {
     $imageContent = substr($imageContent, strpos($imageContent, ',') + 1);
 }
 
+// Formato exato exigido pela API REST do Gemini
 $payload = [
     "contents" => [
         [
@@ -55,20 +54,25 @@ $payload = [
     ]
 ];
 
-$ch = curl_init("https://generativelanguage.googleapis.com/v1/models/gemini-1.5-flash:generateContent?key=" . $apiKey);
+$url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" . $apiKey;
+
+$ch = curl_init($url);
 curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
 curl_setopt($ch, CURLOPT_POST, true);
 curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
 curl_setopt($ch, CURLOPT_HTTPHEADER, ['Content-Type: application/json']);
+curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false); // Importante para alguns servidores Hostinger
 
 $response = curl_exec($ch);
 $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 
 if (curl_errno($ch)) {
-    echo json_encode(['error' => 'Erro Curl: ' . curl_error($ch)]);
+    http_response_code(500);
+    echo json_encode(['error' => 'Erro Curl no Servidor: ' . curl_error($ch)]);
 } else {
     http_response_code($httpCode);
     echo $response;
 }
 
 curl_close($ch);
+
